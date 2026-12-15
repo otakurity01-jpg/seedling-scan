@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SeedlingScan — Seedling Phenotyping &amp; Pathogenicity Analyzer</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
@@ -20,6 +20,7 @@
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body {
+      -webkit-text-size-adjust: 100%;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       margin: 0;
       padding: 0;
@@ -43,7 +44,18 @@
       background-color: #059669 !important;
       color: #ffffff !important;
       border-color: #059669 !important;
-      box-shadow: 0 1px 4px rgba(5, 150, 105, 0.35);
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.32);
+    }
+    input[type="range"] {
+      height: 5px;
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+    .card-surface {
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+    }
+    .dark .card-surface {
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.2);
     }
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
@@ -68,56 +80,51 @@
       inset: 0 !important;
       z-index: 45 !important;
       height: 100dvh !important;
-      width: 100vw !important;
+      width: auto !important;
       border-radius: 0 !important;
       border: none !important;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-150">
+<body class="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-slate-50 to-slate-100/80 text-slate-900 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 dark:text-slate-100 transition-colors duration-200">
 
   <!-- Top Header -->
-  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
+  <header class="bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-30">
     <div class="max-w-[1760px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shrink-0 shadow-sm shadow-emerald-600/25">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 21V9m0 0c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6zm0 0c0-3-2-5-5-5 0 3 2 5 5 5zm-3 12c-1-1.5-2-2.5-3.5-3m6.5 3c1-1.5 2-2.5 3.5-3" />
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight truncate">SeedlingScan</h1>
-            <span id="autosavePill" class="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">Auto-saved</span>
-          </div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block leading-tight">Pathogenicity Shoot &amp; Root Phenotyping</p>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SeedlingScan</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block leading-tight">Shoot &amp; Root Phenotyping</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5">
-        <button id="btnUndo" type="button" disabled class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:pointer-events-none transition" title="Undo (Ctrl+Z)" aria-label="Undo">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5M3 10l5 5" /></svg>
-        </button>
-        <button id="btnRedo" type="button" disabled class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:pointer-events-none transition" title="Redo (Ctrl+Y)" aria-label="Redo">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 00-5 5v2M21 10l-5-5M21 10l-5 5" /></svg>
-        </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800/90 p-0.5 border border-slate-200/70 dark:border-slate-700/70">
+          <button id="btnUndo" type="button" disabled class="inline-flex items-center justify-center w-8 h-8 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-35 disabled:pointer-events-none transition" title="Undo (Ctrl+Z)" aria-label="Undo">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5M3 10l5 5" /></svg>
+          </button>
+          <button id="btnRedo" type="button" disabled class="inline-flex items-center justify-center w-8 h-8 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-35 disabled:pointer-events-none transition" title="Redo (Ctrl+Y)" aria-label="Redo">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 00-5 5v2M21 10l-5-5M21 10l-5 5" /></svg>
+          </button>
+        </div>
 
-        <button id="btnDarkMode" type="button" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Toggle Dark Mode (T)" aria-label="Toggle Dark Mode">
+        <button id="btnDarkMode" type="button" class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 transition" title="Toggle Dark Mode (T)" aria-label="Toggle Dark Mode">
           <svg id="iconMoon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
           <svg id="iconSun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
         </button>
 
-        <button id="btnLoadDemo" type="button" class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition" title="Load built-in demo tray">
-          <span>Demo</span>
-        </button>
-
-        <label for="fileInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
+        <label for="fileInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 sm:px-3.5 h-9 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/25 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
           <span class="hidden sm:inline">Upload</span>
         </label>
-        <input id="fileInput" type="file" accept="image/jpeg,image/png" multiple class="hidden" />
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple class="hidden" />
 
-        <button id="btnHelp" type="button" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Quick Guide &amp; Shortcuts" aria-label="Help">
+        <button id="btnHelp" type="button" class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 transition" title="Quick Guide &amp; Shortcuts" aria-label="Help">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M12 22a10 10 0 100-20 10 10 0 000 20z" /></svg>
         </button>
       </div>
@@ -131,10 +138,10 @@
     <aside class="lg:col-span-3 order-2 lg:order-1 flex flex-col gap-3 min-w-0">
 
       <!-- Card 1: Image Upload & Multi-Image Batch Queue -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex flex-col gap-2.5">
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col gap-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Images &amp; Batch Queue</h2>
-          <span id="queueCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Demo</span>
+          <h2 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold inline-flex items-center justify-center">1</span><span>Photos &amp; Queue</span></h2>
+          <span id="queueCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 images</span>
         </div>
 
         <label id="dropZone" for="fileInput" class="cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-3 text-center transition bg-slate-50/70 dark:bg-slate-800/40">
@@ -165,9 +172,9 @@
       </div>
 
       <!-- Card 2: Scale Calibration -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex flex-col gap-2.5">
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">2. Scale Calibration</h2>
+          <h2 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-[11px] font-bold inline-flex items-center justify-center">2</span><span>Ruler Scale</span></h2>
           <span id="scaleStatusBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
             Calibrated
           </span>
@@ -195,14 +202,14 @@
       </div>
 
       <!-- Card 3: Detection Settings & CV Pipeline -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex flex-col gap-3">
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col gap-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">3. Detection &amp; CV</h2>
+          <h2 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 text-[11px] font-bold inline-flex items-center justify-center">3</span><span>Auto-Detect</span></h2>
           <button id="btnClearRoi" type="button" class="hidden text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline">Clear Scan Box</button>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
-          <button id="btnAutoDetect" type="button" class="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition" title="Run automated seedling detection (D)">
+          <button id="btnAutoDetect" type="button" class="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 transition" title="Run automated seedling detection (D)">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
             <span>Auto-Detect Seedlings (D)</span>
           </button>
@@ -221,6 +228,19 @@
           </select>
         </div>
 
+        <!-- Max Seedlings Cap (Optional) -->
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label for="maxSeedlingsInput" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Max Seedlings (Optional)</label>
+            <span class="text-[10px] text-slate-400">Blank = Auto</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="maxSeedlingsInput" type="number" min="1" max="100" step="1" placeholder="Auto" class="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500" />
+            <button type="button" data-maxcap="" class="maxcap-btn px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Auto</button>
+            <button type="button" data-maxcap="10" class="maxcap-btn px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">10</button>
+          </div>
+        </div>
+
         <!-- Tuning Sliders -->
         <div class="space-y-2.5 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
           <div>
@@ -233,9 +253,9 @@
           <div>
             <div class="flex justify-between mb-0.5">
               <label for="sliderRootSens" class="font-medium text-slate-700 dark:text-slate-300">Root Contrast Cutoff</label>
-              <span id="valRootSens" class="text-slate-500 dark:text-slate-400 font-mono">32</span>
+              <span id="valRootSens" class="text-slate-500 dark:text-slate-400 font-mono">22</span>
             </div>
-            <input id="sliderRootSens" type="range" min="12" max="70" value="32" class="w-full accent-sky-500" />
+            <input id="sliderRootSens" type="range" min="8" max="60" value="22" class="w-full accent-sky-500" />
           </div>
           <div>
             <div class="flex justify-between mb-0.5">
@@ -248,6 +268,10 @@
 
         <!-- CV & Overlay Checkboxes -->
         <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <label class="flex items-center justify-between cursor-pointer select-none" title="Filters out false detections on shoot tips far from the main seed row/column">
+            <span class="text-slate-700 dark:text-slate-300 font-medium">Filter Off-Line False Seeds</span>
+            <input id="chkAlignBand" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
+          </label>
           <label class="flex items-center justify-between cursor-pointer select-none">
             <span class="text-slate-700 dark:text-slate-300 font-medium">Skeleton-Guided Paths</span>
             <input id="chkSkeleton" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
@@ -268,34 +292,29 @@
     <section class="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-2.5 min-w-0">
 
       <!-- Editing & View Toolbar -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2 shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
-        <button id="modeSelect" type="button" class="tool-btn active shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800" title="Select and drag points (V)">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" /></svg>
-          <span>Edit / Drag</span>
-        </button>
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 flex flex-wrap items-center gap-2">
+        <div class="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1">
+          <button id="modeSelect" type="button" class="tool-btn active inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-700/70" title="Select and drag points (V)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" /></svg>
+            <span>Edit</span>
+          </button>
 
-        <button id="modeAddSeedling" type="button" class="tool-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800" title="Manually trace a missing seedling (A)">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
-          <span>Add Manual</span>
-        </button>
+          <button id="modeAddSeedling" type="button" class="tool-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-700/70" title="Add a missing seedling manually (A)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            <span>Add Seed</span>
+          </button>
 
-        <button id="modePan" type="button" class="tool-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800" title="Pan image (H)">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V6a1.5 1.5 0 013 0v4m0-4.5V4a1.5 1.5 0 013 0v6m0-4.5V6a1.5 1.5 0 013 0v5.5m0-3.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-2a6 6 0 01-6-6v-2.5a1.5 1.5 0 013 0" /></svg>
-          <span>Pan</span>
-        </button>
+          <button id="modePan" type="button" class="tool-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-700/70" title="Pan image (H)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V6a1.5 1.5 0 013 0v4m0-4.5V4a1.5 1.5 0 013 0v6m0-4.5V6a1.5 1.5 0 013 0v5.5m0-3.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-2a6 6 0 01-6-6v-2.5a1.5 1.5 0 013 0" /></svg>
+            <span>Pan</span>
+          </button>
+        </div>
 
-        <div class="ml-auto flex items-center gap-1 shrink-0">
-          <button id="btnRotate" type="button" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Rotate 90° clockwise">
+        <div class="ml-auto flex items-center gap-1.5">
+          <span id="zoomLabel" class="text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400 px-1.5">100%</span>
+          <button id="btnRotate" type="button" class="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Rotate 90° clockwise" aria-label="Rotate 90 degrees">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M20.49 9A9 9 0 005.64 5.64L4 9m16 6l-1.64 3.36A9 9 0 013.51 15" /></svg>
           </button>
-          <button id="btnZoomOut" type="button" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Zoom out (-)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" /></svg>
-          </button>
-          <span id="zoomLabel" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 w-10 text-center">100%</span>
-          <button id="btnZoomIn" type="button" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Zoom in (+)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" /></svg>
-          </button>
-          <button id="btnZoomFit" type="button" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Fit to screen (0)">Fit</button>
         </div>
       </div>
 
@@ -308,9 +327,53 @@
         <div id="modeBannerActions" class="flex items-center gap-1.5"></div>
       </div>
 
+      <!-- Selected Seedling Quick Action Bar (docked above canvas so it never covers seedlings) -->
+      <div id="selectedOverlayBar" class="hidden card-surface bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs">
+        <div class="inline-flex items-center gap-1.5 pr-1">
+          <span id="selectedLabel" class="w-6 h-6 rounded-full bg-amber-400 text-slate-900 font-bold text-[11px] inline-flex items-center justify-center shadow-xs">#1</span>
+          <span id="selectedConfBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">95%</span>
+        </div>
+
+        <button id="btnRedrawShoot" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-semibold border border-emerald-200/80 dark:border-emerald-800/80 transition" title="Tap 1 point for shoot tip, or drag to trace curve">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Redraw Shoot</span>
+        </button>
+
+        <button id="btnRedrawRoot" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-300 font-semibold border border-sky-200/80 dark:border-sky-800/80 transition" title="Tap 1 point for root tip, or drag to trace curve">
+          <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+          <span>Redraw Root</span>
+        </button>
+
+        <!-- Symmetrical Point Controls -->
+        <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800/90 p-0.5 border border-slate-200/70 dark:border-slate-700/70">
+          <button id="modeAddPoint" type="button" class="tool-btn px-2.5 py-1 rounded-lg border border-transparent text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 font-semibold transition" title="Tap on a shoot or root line to insert a bend point">+ Point</button>
+          <button id="btnDeletePoint" type="button" disabled class="px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-white dark:hover:bg-slate-700 font-semibold disabled:opacity-35 disabled:pointer-events-none transition" title="Remove only the selected dot on the line">&minus; Point</button>
+        </div>
+
+        <button id="btnClearShoot" type="button" class="px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium transition" title="Remove only the shoot line (keep seed &amp; root)">No Shoot</button>
+        <button id="btnClearRoot" type="button" class="px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium transition" title="Remove only the root line (keep seed &amp; shoot)">No Root</button>
+
+        <button id="btnDeleteSelected" type="button" class="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-semibold border border-rose-200/80 dark:border-rose-800/80 transition" title="Delete only this seedling">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+          <span>Delete Seed</span>
+        </button>
+      </div>
+
       <!-- Canvas Viewport -->
-      <div id="canvasContainer" class="canvas-stage relative rounded-xl border border-slate-300 dark:border-slate-700 overflow-hidden shadow-inner h-[52vh] min-h-[350px] sm:h-[560px] lg:h-[660px] select-none">
+      <div id="canvasContainer" class="canvas-stage relative rounded-2xl border border-slate-300/80 dark:border-slate-700/80 overflow-hidden shadow-inner h-[52vh] min-h-[350px] sm:h-[560px] lg:h-[660px] select-none">
         <canvas id="mainCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Empty State Prompt -->
+        <div id="emptyCanvasPrompt" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900/70 backdrop-blur-xs">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
+          </div>
+          <p class="text-sm font-bold text-white">Upload Seedling Tray Photos</p>
+          <p class="text-xs text-slate-300 mt-1 max-w-xs">Drop JPG or PNG images here, calibrate your ruler, and auto-measure shoot &amp; root lengths.</p>
+          <label for="fileInput" class="mt-4 cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg transition">
+            <span>Select Photos</span>
+          </label>
+        </div>
 
         <!-- Floating Legend -->
         <div class="absolute bottom-2.5 left-2.5 bg-slate-900/85 backdrop-blur-sm text-white text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-lg flex flex-wrap items-center gap-2.5 pointer-events-none border border-slate-700/60">
@@ -331,15 +394,7 @@
           </button>
         </div>
 
-        <!-- Floating Selected Seedling Quick Controls -->
-        <div id="selectedOverlayBar" class="hidden absolute top-2.5 left-2.5 right-2.5 sm:right-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200 dark:border-slate-700 rounded-xl shadow-md px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-          <span id="selectedLabel" class="font-bold text-slate-900 dark:text-white">#1</span>
-          <span id="selectedConfBadge" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">95%</span>
-          <button id="btnRedrawShoot" type="button" class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-medium border border-emerald-200 dark:border-emerald-800 transition">Redraw Shoot</button>
-          <button id="btnRedrawRoot" type="button" class="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-300 font-medium border border-sky-200 dark:border-sky-800 transition">Redraw Root</button>
-          <button id="btnClearRoot" type="button" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition" title="Set root length to 0">No Root</button>
-          <button id="btnDeleteSelected" type="button" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-medium border border-rose-200 dark:border-rose-800 transition">Delete</button>
-        </div>
+
       </div>
 
       <p class="text-[11px] text-slate-500 dark:text-slate-400 px-1">
@@ -351,29 +406,29 @@
     <aside class="lg:col-span-3 order-3 flex flex-col gap-3 min-w-0">
 
       <!-- Sample Metadata + Statistics -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex flex-col gap-2.5">
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <label for="sampleNameInput" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sample / Treatment</label>
           <span id="seedlingCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">0 seedlings</span>
         </div>
-        <input id="sampleNameInput" type="text" value="Demo_Rice_Assay" placeholder="e.g. Isolate-A_Rep1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+        <input id="sampleNameInput" type="text" value="Sample_1" placeholder="e.g. Isolate-A_Rep1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
 
         <!-- Primary KPIs -->
-        <div class="grid grid-cols-3 gap-1.5">
-          <div class="rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/50 p-2 text-center">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-800/50 border-t-2 border-t-emerald-500 p-2.5 text-center">
             <div class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Mean Shoot</div>
-            <div id="kpiMeanShoot" class="text-sm font-bold text-emerald-900 dark:text-emerald-200 mt-0.5">—</div>
-            <div id="kpiSdShoot" class="text-[10px] text-emerald-600 dark:text-emerald-400/80">SD: —</div>
+            <div id="kpiMeanShoot" class="text-sm font-bold tabular-nums text-emerald-950 dark:text-emerald-200 mt-0.5">—</div>
+            <div id="kpiSdShoot" class="text-[10px] tabular-nums text-emerald-600 dark:text-emerald-400/80">SD: —</div>
           </div>
-          <div class="rounded-lg bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200/70 dark:border-sky-800/50 p-2 text-center">
+          <div class="rounded-xl bg-sky-50/70 dark:bg-sky-950/35 border border-sky-200/70 dark:border-sky-800/50 border-t-2 border-t-sky-500 p-2.5 text-center">
             <div class="text-[10px] font-semibold text-sky-700 dark:text-sky-400">Mean Root</div>
-            <div id="kpiMeanRoot" class="text-sm font-bold text-sky-900 dark:text-sky-200 mt-0.5">—</div>
-            <div id="kpiSdRoot" class="text-[10px] text-sky-600 dark:text-sky-400/80">SD: —</div>
+            <div id="kpiMeanRoot" class="text-sm font-bold tabular-nums text-sky-950 dark:text-sky-200 mt-0.5">—</div>
+            <div id="kpiSdRoot" class="text-[10px] tabular-nums text-sky-600 dark:text-sky-400/80">SD: —</div>
           </div>
-          <div class="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-2 text-center">
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 border-t-2 border-t-slate-400 p-2.5 text-center">
             <div class="text-[10px] font-semibold text-slate-600 dark:text-slate-400">Mean Total</div>
-            <div id="kpiMeanTotal" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">—</div>
-            <div id="kpiSdTotal" class="text-[10px] text-slate-500 dark:text-slate-400">SD: —</div>
+            <div id="kpiMeanTotal" class="text-sm font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">—</div>
+            <div id="kpiSdTotal" class="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">SD: —</div>
           </div>
         </div>
 
@@ -395,7 +450,7 @@
       </div>
 
       <!-- Tabbed Measurements / History Card -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col overflow-hidden">
         <!-- Tabs Header -->
         <div class="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
           <button id="tabMeasurements" type="button" class="flex-1 py-2.5 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 dark:text-emerald-400 transition">Measurements</button>
@@ -533,6 +588,7 @@
         roiDraft: null,
         seedlings: [], // [{ id, seed:{x,y}, shoot:[...], root:[...], confidence: 0..100, isManual: bool }]
         selectedId: null,
+        selectedVertex: null, // { seedlingId, part: 'shoot'|'root', index }
         nextId: 1,
         manualStage: null,
         manualDraft: null,
@@ -540,9 +596,13 @@
         pointerImg: null,
         // CV & Display Settings
         bgMode: 'dark',
+        maxSeedlings: 0,
+        alignBand: true,
         seedSens: 55,
-        rootSens: 32,
+        rootSens: 22,
         shootSens: 12,
+        freehandDrawing: false,
+        freehandMoved: false,
         useSkeleton: true,
         showLabels: true,
         showConf: false,
@@ -584,13 +644,9 @@
       const btnDarkMode = $('btnDarkMode');
       const iconMoon = $('iconMoon');
       const iconSun = $('iconSun');
-      const autosavePill = $('autosavePill');
-      const btnLoadDemo = $('btnLoadDemo');
+      const emptyCanvasPrompt = $('emptyCanvasPrompt');
       const btnAutoDetect = $('btnAutoDetect');
       const btnRotate = $('btnRotate');
-      const btnZoomIn = $('btnZoomIn');
-      const btnZoomOut = $('btnZoomOut');
-      const btnZoomFit = $('btnZoomFit');
       const zoomLabel = $('zoomLabel');
       const btnFloatZoomIn = $('btnFloatZoomIn');
       const btnFloatZoomOut = $('btnFloatZoomOut');
@@ -603,6 +659,7 @@
         calibrate: $('modeCalibrate'),
         roi: $('modeRoi'),
         addSeedling: $('modeAddSeedling'),
+        addPoint: $('modeAddPoint'),
         pan: $('modePan')
       };
 
@@ -611,6 +668,8 @@
       const scaleStatusBadge = $('scaleStatusBadge');
       const btnClearRoi = $('btnClearRoi');
       const bgModeSelect = $('bgModeSelect');
+      const maxSeedlingsInput = $('maxSeedlingsInput');
+      const chkAlignBand = $('chkAlignBand');
 
       const sliderSeedSens = $('sliderSeedSens');
       const sliderRootSens = $('sliderRootSens');
@@ -631,6 +690,8 @@
       const selectedConfBadge = $('selectedConfBadge');
       const btnRedrawShoot = $('btnRedrawShoot');
       const btnRedrawRoot = $('btnRedrawRoot');
+      const btnDeletePoint = $('btnDeletePoint');
+      const btnClearShoot = $('btnClearShoot');
       const btnClearRoot = $('btnClearRoot');
       const btnDeleteSelected = $('btnDeleteSelected');
 
@@ -684,6 +745,10 @@
       // ============================================================
       // UTILITIES
       // ============================================================
+      function esc(v) {
+        return String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      }
+
       function showToast(msg) {
         toastText.textContent = msg;
         toast.classList.remove('translate-y-20', 'opacity-0');
@@ -857,9 +922,7 @@
           updateUndoButtons();
         }
         if (state.storageKey) {
-          if (safeStorageSet(state.storageKey, snap)) {
-            autosavePill.textContent = 'Auto-saved';
-          }
+          safeStorageSet(state.storageKey, snap);
         }
         if (state.queueIndex >= 0 && state.queue[state.queueIndex]) {
           state.queue[state.queueIndex].count = state.seedlings.length;
@@ -921,7 +984,7 @@
           div.className = 'p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-xs';
           div.innerHTML = `
             <div class="min-w-0">
-              <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${entry.label}</div>
+              <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(entry.label)}</div>
               <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${entry.time} · ${entry.count} seedlings · S: ${entry.meanShoot} · R: ${entry.meanRoot}</div>
             </div>
             <button type="button" data-hidx="${idx}" class="shrink-0 px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition">Restore</button>
@@ -1022,7 +1085,7 @@
           if (!s) { setMode('select'); return; }
           state.manualDraft = { seed: { ...s.seed }, shoot: [{ ...s.seed }], root: s.root };
           modeBanner.classList.remove('hidden');
-          modeBannerText.textContent = 'Redraw Shoot: Click along the green shoot to its tip, then press Finish Shoot.';
+          modeBannerText.textContent = 'Redraw Shoot: Tap 1 point at the shoot tip (instant), or drag smoothly to trace a curve.';
           addBannerFinish('Finish Shoot', () => commitRedraw('shoot'));
           addBannerCancel();
           canvas.style.cursor = 'crosshair';
@@ -1032,8 +1095,14 @@
           if (!s) { setMode('select'); return; }
           state.manualDraft = { seed: { ...s.seed }, shoot: s.shoot, root: [{ ...s.seed }] };
           modeBanner.classList.remove('hidden');
-          modeBannerText.textContent = 'Redraw Root: Click along the longest root to its tip, then press Finish Root.';
+          modeBannerText.textContent = 'Redraw Root: Tap 1 point at the root tip (instant), or drag smoothly to trace a curve.';
           addBannerFinish('Finish Root', () => commitRedraw('root'));
+          addBannerCancel();
+          canvas.style.cursor = 'crosshair';
+        } else if (newMode === 'addPoint') {
+          if (!state.selectedId) { setMode('select'); return; }
+          modeBanner.classList.remove('hidden');
+          modeBannerText.textContent = 'Add Point: Tap on a shoot (green) or root (blue) line to insert a bend point, or past a tip to extend it.';
           addBannerCancel();
           canvas.style.cursor = 'crosshair';
         } else if (newMode === 'pan') {
@@ -1199,12 +1268,13 @@
         const shootMask = new Uint8Array(n);
 
         const seedSensNorm = (state.seedSens - 20) / 70;
-        const minSeedSat = 0.34 - seedSensNorm * 0.16;
-        const minSeedRB = 38 - seedSensNorm * 20;
+        const minSeedSat = 0.30 - seedSensNorm * 0.16; // Catches both golden-brown and pale straw/bleached hulls
+        const minSeedRB = 34 - seedSensNorm * 18;
+        const minSeedRG = 9 - seedSensNorm * 7;        // Excludes green shoots while catching pale cream/tan seeds
         const minShootGB = state.shootSens;
         const rootDelta = state.rootSens;
 
-        // 1. Seed & Shoot pixel classification
+        // 1. Seed & Shoot pixel classification (handles golden-brown & pale/bleached seeds)
         for (let y = ry0; y <= ry1; y++) {
           const rowOff = y * w;
           for (let x = rx0; x <= rx1; x++) {
@@ -1214,53 +1284,73 @@
             lum[idx] = (r * 77 + g * 150 + b * 29) >> 8;
 
             const hsv = rgbToHsv(r, g, b);
-            if (hsv.h >= 12 && hsv.h <= 54 && hsv.s >= minSeedSat && hsv.v >= 0.24 && (r - b) >= minSeedRB && r >= g - 6) {
+            const isShoot = (hsv.h >= 46 && hsv.h <= 165 && hsv.s >= 0.14 && hsv.v >= 0.20 && (g - b) >= minShootGB && g >= r - 3);
+            const isAmberSeed = (hsv.h >= 12 && hsv.h <= 45 && hsv.s >= minSeedSat && hsv.v >= 0.22 && (r - b) >= minSeedRB && (r - g) >= minSeedRG);
+            const isPaleSeed = (hsv.h >= 18 && hsv.h <= 50 && hsv.s >= Math.max(0.10, minSeedSat * 0.65) && hsv.v >= 0.52 && (r - b) >= Math.max(14, minSeedRB * 0.65) && r >= g - 1);
+            if (isShoot) {
+              shootMask[idx] = 1;
+            } else if (isAmberSeed || isPaleSeed) {
               seedMask[idx] = 1;
             }
-            if (hsv.h >= 46 && hsv.h <= 165 && hsv.s >= 0.14 && hsv.v >= 0.20 && (g - b) >= minShootGB) {
-              shootMask[idx] = 1;
-            }
           }
         }
 
-        // 2. Local background luminance grid
-        const cellSize = 24;
-        const gxCount = Math.ceil(w / cellSize);
-        const gyCount = Math.ceil(h / cellSize);
-        const bgGrid = new Uint8Array(gxCount * gyCount);
-        const sampleBuf = [];
-        const pctIdx = state.bgMode === 'light' ? 0.75 : 0.25;
+        // 2. Fast O(N) Separable Box Blur (radius=7, 15x15 window) for Top-Hat Ridge Detection
+        // Broad plastic glare patches have localMean ≈ lum (diff ≈ 0), while thin 2-6px roots pop sharply!
+        const blurR = 7;
+        const hBlur = new Float32Array(n);
+        const localMean = new Uint8Array(n);
 
-        for (let gy = 0; gy < gyCount; gy++) {
-          for (let gx = 0; gx < gxCount; gx++) {
-            sampleBuf.length = 0;
-            const yStart = gy * cellSize, yEnd = Math.min(h, yStart + cellSize);
-            const xStart = gx * cellSize, xEnd = Math.min(w, xStart + cellSize);
-            for (let y = yStart; y < yEnd; y += 2) {
-              const rOff = y * w;
-              for (let x = xStart; x < xEnd; x += 2) sampleBuf.push(lum[rOff + x]);
-            }
-            sampleBuf.sort((a, b) => a - b);
-            bgGrid[gy * gxCount + gx] = sampleBuf[Math.floor(sampleBuf.length * pctIdx)] || (state.bgMode === 'light' ? 225 : 30);
+        // Horizontal pass
+        for (let y = 0; y < h; y++) {
+          const ro = y * w;
+          let sum = 0;
+          for (let x = -blurR; x <= blurR; x++) {
+            sum += lum[ro + Math.max(0, Math.min(w - 1, x))];
+          }
+          const span = blurR * 2 + 1;
+          for (let x = 0; x < w; x++) {
+            hBlur[ro + x] = sum / span;
+            const xOut = Math.max(0, x - blurR);
+            const xIn = Math.min(w - 1, x + blurR + 1);
+            sum += lum[ro + xIn] - lum[ro + xOut];
+          }
+        }
+        // Vertical pass
+        for (let x = 0; x < w; x++) {
+          let sum = 0;
+          for (let y = -blurR; y <= blurR; y++) {
+            sum += hBlur[Math.max(0, Math.min(h - 1, y)) * w + x];
+          }
+          const span = blurR * 2 + 1;
+          for (let y = 0; y < h; y++) {
+            localMean[y * w + x] = Math.round(sum / span);
+            const yOut = Math.max(0, y - blurR);
+            const yIn = Math.min(h - 1, y + blurR + 1);
+            sum += hBlur[yIn * w + x] - hBlur[yOut * w + x];
           }
         }
 
-        // 3. Root candidate mask (supports Dark Tray or Light Filter Paper)
+        // 3. Top-Hat Ridge Root masks (isolates narrow tubular roots, rejects wide plastic reflections)
         const rootMask = new Uint8Array(n);
+        const rootWeakMask = new Uint8Array(n);
+        const weakDelta = Math.max(12, Math.round(rootDelta * 0.72));
         for (let y = ry0; y <= ry1; y++) {
-          const gy = Math.min(gyCount - 1, Math.floor(y / cellSize));
           const rowOff = y * w;
           for (let x = rx0; x <= rx1; x++) {
             const idx = rowOff + x;
             if (shootMask[idx]) continue;
-            const gx = Math.min(gxCount - 1, Math.floor(x / cellSize));
-            const localBg = bgGrid[gy * gxCount + gx];
+            const bg = localMean[idx];
             if (state.bgMode === 'dark') {
-              if (localBg > 165) continue;
-              if (lum[idx] >= localBg + rootDelta) rootMask[idx] = 1;
+              if (bg > 185) continue;
+              const ridge = lum[idx] - bg;
+              if (ridge >= rootDelta) { rootMask[idx] = 1; rootWeakMask[idx] = 1; }
+              else if (ridge >= weakDelta) { rootWeakMask[idx] = 1; }
             } else {
-              if (localBg < 90) continue;
-              if (lum[idx] <= localBg - rootDelta) rootMask[idx] = 1;
+              if (bg < 75) continue;
+              const ridge = bg - lum[idx];
+              if (ridge >= rootDelta) { rootMask[idx] = 1; rootWeakMask[idx] = 1; }
+              else if (ridge >= weakDelta) { rootWeakMask[idx] = 1; }
             }
           }
         }
@@ -1281,19 +1371,40 @@
           return cur;
         }
 
-        const seedDilated = dilate(seedMask, 2);
+        function erode(src, iterations) {
+          let cur = src;
+          for (let it = 0; it < iterations; it++) {
+            const next = new Uint8Array(cur.length);
+            for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
+              const rOff = y * w;
+              for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
+                const idx = rOff + x;
+                if (cur[idx] && cur[idx - 1] && cur[idx + 1] && cur[idx - w] && cur[idx + w]) next[idx] = 1;
+              }
+            }
+            cur = next;
+          }
+          return cur;
+        }
+
+        // Morphological opening on seed mask removes thin 1-2px yellow leaf edges while preserving plump grains
+        const seedEroded = erode(seedMask, 1);
+        let erodedCount = 0;
+        for (let i = 0; i < seedEroded.length; i++) if (seedEroded[i]) erodedCount++;
+        const seedDilated = dilate(erodedCount > 25 ? seedEroded : seedMask, 2);
         const shootDilated = dilate(shootMask, 2);
-        const rootDilated = dilate(rootMask, 1);
+        // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
+        const rootDilated = dilate(rootWeakMask, 1);
 
         // Optional Zhang-Suen morphological skeletonization for medial-axis tracing
         const shootSkel = state.useSkeleton ? zhangSuenThin(shootDilated, w, h, rx0, ry0, rx1, ry1, 10) : null;
         const rootSkel = state.useSkeleton ? zhangSuenThin(rootDilated, w, h, rx0, ry0, rx1, ry1, 8) : null;
 
-        // 4. Connected components on seeds
+        // 4. Connected components on seeds with shape & solidity checks
         const visited = new Uint8Array(n);
         const queue = new Int32Array(n);
         const rawSeeds = [];
-        const minSeedArea = Math.max(18, Math.round(n * 0.000045));
+        const minSeedArea = Math.max(24, Math.round(n * 0.00007));
         const maxSeedArea = Math.round(n * 0.015);
 
         for (let y = ry0; y <= ry1; y++) {
@@ -1319,19 +1430,23 @@
               if (cy < ry1 && seedDilated[cur + w] && !visited[cur + w]) { visited[cur + w] = 1; queue[tail++] = cur + w; }
             }
 
-            if (count >= minSeedArea && count <= maxSeedArea) {
+            const bw = maxX - minX + 1, bh = maxY - minY + 1;
+            const fillRatio = count / (bw * bh);
+            const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
+            if (count >= minSeedArea && count <= maxSeedArea && fillRatio >= 0.28 && aspect <= 5.0) {
               rawSeeds.push({
                 cx: sumX / count,
                 cy: sumY / count,
                 area: count,
-                radius: Math.max(6, Math.hypot(maxX - minX, maxY - minY) / 2)
+                fillRatio,
+                radius: Math.max(6, Math.hypot(bw, bh) / 2)
               });
             }
           }
         }
 
-        // 5. Merge close seed fragments belonging to same grain
-        const mergeDist = Math.max(14, Math.min(w, h) * 0.025);
+        // 5. Merge close seed fragments belonging to the same grain
+        const mergeDist = Math.max(18, Math.min(w, h) * 0.032);
         const mergedSeeds = [];
         const used = new Uint8Array(rawSeeds.length);
         for (let i = 0; i < rawSeeds.length; i++) {
@@ -1353,40 +1468,80 @@
               }
             }
           }
-          let totalArea = 0, sx = 0, sy = 0, maxR = 8;
+          let totalArea = 0, sx = 0, sy = 0, maxR = 8, avgFill = 0;
           for (const g of group) {
             totalArea += g.area;
             sx += g.cx * g.area;
             sy += g.cy * g.area;
+            avgFill += g.fillRatio * g.area;
             if (g.radius > maxR) maxR = g.radius;
           }
-          mergedSeeds.push({ cx: sx / totalArea, cy: sy / totalArea, area: totalArea, radius: maxR });
+          mergedSeeds.push({ cx: sx / totalArea, cy: sy / totalArea, area: totalArea, fillRatio: avgFill / totalArea, radius: maxR });
         }
 
-        // Filter stray flecks without nearby shoot or root tissue
-        const validSeeds = mergedSeeds.filter(s => {
-          const rCheck = Math.round(s.radius + 14);
-          let greenNear = 0, rootNear = 0;
+        // Filter out stray specks & chlorotic leaf patches surrounded by shoot tissue
+        const sortedAreas = mergedSeeds.map(s => s.area).sort((a, b) => a - b);
+        const refArea = sortedAreas[Math.floor(sortedAreas.length * 0.7)] || 60;
+        let validSeeds = mergedSeeds.filter(s => {
+          if (s.area < refArea * 0.22) return false;
+          const rCheck = Math.round(s.radius + 15);
+          let greenNear = 0, rootNear = 0, totalNear = 0;
           const x0 = Math.max(rx0, Math.round(s.cx - rCheck)), x1 = Math.min(rx1, Math.round(s.cx + rCheck));
           const y0 = Math.max(ry0, Math.round(s.cy - rCheck)), y1 = Math.min(ry1, Math.round(s.cy + rCheck));
           for (let y = y0; y <= y1; y++) {
             const ro = y * w;
             for (let x = x0; x <= x1; x++) {
+              totalNear++;
               if (shootDilated[ro + x]) greenNear++;
               if (rootDilated[ro + x]) rootNear++;
             }
           }
           s.greenNear = greenNear;
           s.rootNear = rootNear;
-          return greenNear >= 12 || rootNear >= 20;
+          s.greenRatio = greenNear / Math.max(1, totalNear);
+          // Reject tiny/weak patches embedded deep inside green shoot canopy with no nearby root
+          if (s.greenRatio > 0.42 && rootNear < 10 && s.area < refArea * 0.85) return false;
+          return greenNear >= 12 || rootNear >= 18;
         });
+
+        // Score candidates (plump area + compactness + shoot/root junction)
+        validSeeds.forEach(s => {
+          const areaScore = Math.min(1.5, s.area / Math.max(1, refArea));
+          const junctionBonus = (s.greenNear >= 12 ? 0.6 : 0) + (s.rootNear >= 15 ? 0.7 : 0);
+          s.qualityScore = areaScore + s.fillRatio * 0.6 + junctionBonus - s.greenRatio * 0.5;
+        });
+
+        // Filter off-line false positives (e.g. yellowed leaf tips far from the main tray seed row/column)
+        if (state.alignBand && validSeeds.length >= 4) {
+          const topHalf = [...validSeeds].sort((a, b) => b.qualityScore - a.qualityScore).slice(0, Math.max(3, Math.ceil(validSeeds.length * 0.65)));
+          const xsT = topHalf.map(s => s.cx).sort((a, b) => a - b);
+          const ysT = topHalf.map(s => s.cy).sort((a, b) => a - b);
+          const spanX = xsT[xsT.length - 1] - xsT[0];
+          const spanY = ysT[ysT.length - 1] - ysT[0];
+          const isHorizRow = spanX >= spanY;
+          const perpCoords = isHorizRow ? ysT : xsT;
+          const medianPerp = perpCoords[Math.floor(perpCoords.length / 2)];
+          const bandHalf = Math.max(42, Math.min(w, h) * 0.14);
+
+          const aligned = validSeeds.filter(s => {
+            const dPerp = Math.abs((isHorizRow ? s.cy : s.cx) - medianPerp);
+            return dPerp <= bandHalf;
+          });
+          if (aligned.length >= 2) validSeeds = aligned;
+        }
+
+        // Optional Max Seedlings cap (keeps highest-scoring true seeds)
+        if (state.maxSeedlings > 0 && validSeeds.length > state.maxSeedlings) {
+          validSeeds.sort((a, b) => b.qualityScore - a.qualityScore);
+          validSeeds = validSeeds.slice(0, state.maxSeedlings);
+        }
 
         if (validSeeds.length === 0) {
           if (!silent) showToast('No seedlings found. Adjust Background/Sliders or draw a Scan Box.');
           return 0;
         }
 
-        // Order seedlings along primary axis
+        // Order seedlings cleanly along primary axis
         const xs = validSeeds.map(s => s.cx), ys = validSeeds.map(s => s.cy);
         if (Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys)) {
           validSeeds.sort((a, b) => a.cx - b.cx);
@@ -1507,11 +1662,11 @@
           const d = rootDist[cur];
           const si = rootOwner[cur];
           const s = validSeeds[si];
-          const sDir = shootDirs[si].hasShoot ? shootDirs[si] : domShootDir;
+          // Use tray-wide dominant shoot direction so roots NEVER leak backwards into the shoot hemisphere
           const cx = cur % w, cy = (cur - cx) / w;
-          const projShoot = (cx - s.cx) * sDir.dx + (cy - s.cy) * sDir.dy;
+          const projDom = (cx - s.cx) * domShootDir.dx + (cy - s.cy) * domShootDir.dy;
 
-          if (d > bestRootDist[si] && rootMask[cur] && projShoot < s.radius * 1.1) {
+          if (d > bestRootDist[si] && (rootMask[cur] || rootWeakMask[cur]) && projDom <= s.radius * 0.65) {
             bestRootDist[si] = d;
             bestRootTip[si] = cur;
           }
@@ -1522,8 +1677,11 @@
             const nb = cur + dirs8[k];
             if (rootOwner[nb] !== -1 || !rootDilated[nb] || shootDilated[nb]) continue;
             const nx = nb % w, ny = (nb - nx) / w;
-            if ((nx - s.cx) * sDir.dx + (ny - s.cy) * sDir.dy > s.radius * 1.35) continue;
-            const stepCost = (k < 4 ? 10 : 14) + (rootSkel && !rootSkel[nb] ? 4 : 0);
+            const nProj = (nx - s.cx) * domShootDir.dx + (ny - s.cy) * domShootDir.dy;
+            if (nProj > s.radius * 0.85) continue;
+            // Prefer strong root core and skeleton pixels over weak halo pixels
+            const weakPen = rootMask[nb] ? 0 : (rootWeakMask[nb] ? 3 : 8);
+            const stepCost = (k < 4 ? 10 : 14) + (rootSkel && !rootSkel[nb] ? 3 : 0) + weakPen;
             rootOwner[nb] = si;
             rootDist[nb] = d + stepCost;
             rootParent[nb] = cur;
@@ -1533,7 +1691,7 @@
 
         const rootPaths = validSeeds.map((s, si) => {
           const tip = bestRootTip[si];
-          if (tip === -1 || bestRootDist[si] < 35) return [];
+          if (tip === -1 || bestRootDist[si] < 24) return [];
           const rawPts = [];
           let cur = tip, guard = 0;
           while (cur !== -1 && guard++ < n) {
@@ -1589,7 +1747,7 @@
       // ============================================================
       // CANVAS RENDERING
       // ============================================================
-      function drawPolyline(targetCtx, pts, color, isSelected, mapPt, isExport) {
+      function drawPolyline(targetCtx, pts, color, isSelected, mapPt, isExport, seedlingId = null, part = null) {
         if (!pts || pts.length < 2) return;
         targetCtx.save();
         targetCtx.beginPath();
@@ -1610,15 +1768,24 @@
         targetCtx.stroke();
 
         if (!isExport) {
-          const r = isSelected ? 5.5 : 3.5;
           for (let i = 1; i < pts.length; i++) {
+            const isTip = i === pts.length - 1;
+            const isActiveV = !!(state.selectedVertex && state.selectedVertex.seedlingId === seedlingId && state.selectedVertex.part === part && state.selectedVertex.index === i);
+            const r = isActiveV ? 8.5 : (isSelected ? (isTip ? 7.5 : 5.5) : 3.5);
             const pi = mapPt(pts[i].x, pts[i].y);
+            if (isActiveV) {
+              targetCtx.beginPath();
+              targetCtx.arc(pi.x, pi.y, r + 4, 0, Math.PI * 2);
+              targetCtx.strokeStyle = '#fb7185';
+              targetCtx.lineWidth = 2.5;
+              targetCtx.stroke();
+            }
             targetCtx.beginPath();
             targetCtx.arc(pi.x, pi.y, r, 0, Math.PI * 2);
-            targetCtx.fillStyle = i === pts.length - 1 ? color : '#ffffff';
+            targetCtx.fillStyle = isActiveV ? '#fb7185' : (isTip ? color : '#ffffff');
             targetCtx.fill();
-            targetCtx.lineWidth = 1.8;
-            targetCtx.strokeStyle = '#0f172a';
+            targetCtx.lineWidth = isSelected && isTip ? 2.4 : 1.8;
+            targetCtx.strokeStyle = (isSelected && isTip) || isActiveV ? '#ffffff' : '#0f172a';
             targetCtx.stroke();
           }
         }
@@ -1710,8 +1877,8 @@
         // Seedlings
         state.seedlings.forEach((s, idx) => {
           const isSel = !isExport && s.id === state.selectedId;
-          drawPolyline(targetCtx, s.shoot, '#34d399', isSel, mapPt, isExport);
-          drawPolyline(targetCtx, s.root, '#38bdf8', isSel, mapPt, isExport);
+          drawPolyline(targetCtx, s.shoot, '#34d399', isSel, mapPt, isExport, s.id, 'shoot');
+          drawPolyline(targetCtx, s.root, '#38bdf8', isSel, mapPt, isExport, s.id, 'root');
 
           // Length labels near shoot/root tips
           if (state.showLabels) {
@@ -1786,25 +1953,42 @@
       let pinchState = null;
 
       function hitTest(screenPt, isTouch = false) {
-        const hitR = isTouch ? 24 : 13;
+        const hitR = isTouch ? 26 : 13;
+        const tipR = isTouch ? 32 : 16;
         for (let i = 0; i < state.calPoints.length; i++) {
           if (dist(screenPt, imageToScreen(state.calPoints[i].x, state.calPoints[i].y)) <= hitR) {
             return { type: 'cal', index: i };
           }
         }
         const ordered = [...state.seedlings].sort((a, b) => (b.id === state.selectedId ? 1 : 0) - (a.id === state.selectedId ? 1 : 0));
+        // Pass 1: prioritize shoot & root tips first so fingers never accidentally grab the seed badge instead of a short root tip
         for (const s of ordered) {
-          for (let i = 1; i < s.shoot.length; i++) {
-            if (dist(screenPt, imageToScreen(s.shoot[i].x, s.shoot[i].y)) <= hitR) {
-              return { type: 'shoot', seedlingId: s.id, index: i };
+          if (s.root.length >= 2) {
+            const last = s.root.length - 1;
+            if (dist(screenPt, imageToScreen(s.root[last].x, s.root[last].y)) <= tipR) {
+              return { type: 'root', seedlingId: s.id, index: last };
             }
           }
+          if (s.shoot.length >= 2) {
+            const last = s.shoot.length - 1;
+            if (dist(screenPt, imageToScreen(s.shoot[last].x, s.shoot[last].y)) <= tipR) {
+              return { type: 'shoot', seedlingId: s.id, index: last };
+            }
+          }
+        }
+        // Pass 2: interior vertices and seed anchors
+        for (const s of ordered) {
           for (let i = 1; i < s.root.length; i++) {
             if (dist(screenPt, imageToScreen(s.root[i].x, s.root[i].y)) <= hitR) {
               return { type: 'root', seedlingId: s.id, index: i };
             }
           }
-          if (dist(screenPt, imageToScreen(s.seed.x, s.seed.y)) <= hitR + 2) {
+          for (let i = 1; i < s.shoot.length; i++) {
+            if (dist(screenPt, imageToScreen(s.shoot[i].x, s.shoot[i].y)) <= hitR) {
+              return { type: 'shoot', seedlingId: s.id, index: i };
+            }
+          }
+          if (dist(screenPt, imageToScreen(s.seed.x, s.seed.y)) <= hitR) {
             return { type: 'seed', seedlingId: s.id };
           }
         }
@@ -1877,13 +2061,55 @@
           return;
         }
 
-        if (state.mode === 'redrawShoot') { state.manualDraft.shoot.push(iPt); render(); return; }
-        if (state.mode === 'redrawRoot') { state.manualDraft.root.push(iPt); render(); return; }
+        if (state.mode === 'addPoint') {
+          const s = state.seedlings.find(x => x.id === state.selectedId);
+          if (!s) { setMode('select'); return; }
+          let bestPart = null, bestIdx = -1, bestDist = Infinity;
+          for (const part of ['root', 'shoot']) {
+            const pts = s[part];
+            if (pts.length >= 2) {
+              for (let i = 0; i < pts.length - 1; i++) {
+                const dSeg = pointToSegmentDist(sPt, imageToScreen(pts[i].x, pts[i].y), imageToScreen(pts[i + 1].x, pts[i + 1].y));
+                if (dSeg < bestDist) { bestDist = dSeg; bestPart = part; bestIdx = i + 1; }
+              }
+              const tipD = dist(sPt, imageToScreen(pts[pts.length - 1].x, pts[pts.length - 1].y));
+              if (tipD < bestDist) { bestDist = tipD; bestPart = part; bestIdx = pts.length; }
+            }
+          }
+          if (!bestPart) {
+            // If seedling has no shoot/root yet, default to root
+            bestPart = 'root';
+            s.root = [{ ...s.seed }, iPt];
+            bestIdx = 1;
+          } else {
+            s[bestPart].splice(bestIdx, 0, iPt);
+          }
+          state.selectedVertex = { seedlingId: s.id, part: bestPart, index: bestIdx };
+          setMode('select');
+          updateUI(false);
+          commitHistory(`Added point on ${bestPart}`);
+          showToast('Point added — drag to adjust');
+          return;
+        }
+
+        if (state.mode === 'redrawShoot' || state.mode === 'redrawRoot') {
+          const part = state.mode === 'redrawShoot' ? 'shoot' : 'root';
+          state.manualDraft[part].push(iPt);
+          state.freehandDrawing = true;
+          state.freehandMoved = false;
+          render();
+          return;
+        }
 
         const hit = hitTest(sPt, e.pointerType === 'touch');
         if (hit) {
           if (hit.seedlingId) {
             state.selectedId = hit.seedlingId;
+            if (hit.type === 'shoot' || hit.type === 'root') {
+              state.selectedVertex = { seedlingId: hit.seedlingId, part: hit.type, index: hit.index };
+            } else {
+              state.selectedVertex = null;
+            }
             updateSelectedBar();
             highlightTableRow();
           }
@@ -1891,8 +2117,11 @@
           canvas.style.cursor = 'grabbing';
           render();
         } else {
+          state.selectedVertex = null;
+          updateSelectedBar();
           state.dragTarget = { type: 'pan', startX: sPt.x, startY: sPt.y, origOffsetX: state.offsetX, origOffsetY: state.offsetY };
           canvas.style.cursor = 'grabbing';
+          render();
         }
       });
 
@@ -1915,6 +2144,18 @@
 
         const iPt = screenToImage(sPt.x, sPt.y);
         state.pointerImg = iPt;
+
+        if (state.freehandDrawing && (state.mode === 'redrawShoot' || state.mode === 'redrawRoot')) {
+          const part = state.mode === 'redrawShoot' ? 'shoot' : 'root';
+          const arr = state.manualDraft[part];
+          const last = arr[arr.length - 1];
+          if (!last || dist(last, iPt) >= Math.max(4, 6 / state.scale)) {
+            arr.push(iPt);
+            state.freehandMoved = true;
+            render();
+          }
+          return;
+        }
 
         if (!state.dragTarget) {
           if (['calibrate', 'addSeedling', 'redrawShoot', 'redrawRoot'].includes(state.mode)) render();
@@ -1964,6 +2205,19 @@
 
       canvas.addEventListener('pointerup', (e) => {
         releasePointer(e);
+        if (state.freehandDrawing && (state.mode === 'redrawShoot' || state.mode === 'redrawRoot')) {
+          const part = state.mode === 'redrawShoot' ? 'shoot' : 'root';
+          state.freehandDrawing = false;
+          if (state.freehandMoved && state.manualDraft[part].length >= 3) {
+            state.manualDraft[part] = simplifyPolyline(state.manualDraft[part], Math.max(3, state.imgW * 0.004));
+            commitRedraw(part);
+          } else if (state.manualDraft[part].length === 2) {
+            // Single-point tap: instantly set a clean 1-point straight line from seed to tapped tip!
+            commitRedraw(part);
+          }
+          state.freehandMoved = false;
+          return;
+        }
         if (!state.dragTarget) return;
         const dt = state.dragTarget;
         state.dragTarget = null;
@@ -2033,6 +2287,8 @@
           selectedLabel.textContent = `#${idx + 1}`;
           selectedConfBadge.textContent = s.isManual ? 'Manual' : `${s.confidence}%`;
           selectedConfBadge.className = `px-1.5 py-0.5 rounded text-[10px] font-semibold ${confBadgeClass(s.confidence, s.isManual)}`;
+          const hasV = !!(state.selectedVertex && state.selectedVertex.seedlingId === s.id);
+          btnDeletePoint.disabled = !hasV;
         }
       }
 
@@ -2124,7 +2380,7 @@
         // Render Table Body
         tableBody.innerHTML = '';
         if (!displayRows.length) {
-          tableBody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-xs">${state.seedlings.length ? 'No matching rows.' : 'No seedlings measured yet. Click <strong>Auto-Detect</strong> or <strong>Add Manual</strong>.'}</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-xs">${state.seedlings.length ? 'No matching rows.' : 'No seedlings measured yet. Click <strong>Auto-Detect</strong> or <strong>Add Seed</strong>.'}</td></tr>`;
         } else {
           displayRows.forEach(r => {
             const tr = document.createElement('tr');
@@ -2173,7 +2429,7 @@
         if (!state.queue.length) {
           queueSection.classList.add('hidden');
           queueSection.classList.remove('flex');
-          queueCountBadge.textContent = 'Demo';
+          queueCountBadge.textContent = '0 images';
           return;
         }
         queueSection.classList.remove('hidden');
@@ -2190,7 +2446,7 @@
           btn.innerHTML = `
             <img src="${item.thumbUrl}" alt="" class="w-9 h-9 rounded object-cover shrink-0 bg-slate-900 border border-slate-200 dark:border-slate-700" />
             <div class="min-w-0 flex-1">
-              <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">${item.name}</div>
+              <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(item.name)}</div>
               <div class="text-[10px] text-slate-500 dark:text-slate-400">${item.count !== null ? `${item.count} seedlings` : 'Pending'}</div>
             </div>
           `;
@@ -2200,6 +2456,7 @@
       }
 
       function loadImageObject(imgObj, defaultName, restoreSaved = true) {
+        emptyCanvasPrompt.classList.add('hidden');
         state.img = imgObj;
         state.imgW = imgObj.naturalWidth || imgObj.width;
         state.imgH = imgObj.naturalHeight || imgObj.height;
@@ -2421,123 +2678,6 @@
         rotated.src = off.toDataURL('image/jpeg', 0.94);
       }
 
-      function loadDemoTray() {
-        const w = 1200, h = 800;
-        const off = document.createElement('canvas');
-        off.width = w;
-        off.height = h;
-        const c = off.getContext('2d');
-
-        const grad = c.createLinearGradient(0, 0, w, h);
-        grad.addColorStop(0, '#1f2329');
-        grad.addColorStop(0.5, '#171a1f');
-        grad.addColorStop(1, '#121418');
-        c.fillStyle = grad;
-        c.fillRect(0, 0, w, h);
-
-        const glare = c.createRadialGradient(130, 140, 10, 130, 140, 210);
-        glare.addColorStop(0, 'rgba(255,255,255,0.22)');
-        glare.addColorStop(1, 'rgba(255,255,255,0)');
-        c.fillStyle = glare;
-        c.fillRect(0, 0, 400, 380);
-
-        const rx = 1040, ry = 140, rLen = 420;
-        c.fillStyle = 'rgba(235, 240, 246, 0.9)';
-        c.fillRect(rx, ry - 30, 88, rLen + 60);
-        c.strokeStyle = '#334155';
-        c.lineWidth = 1.5;
-        for (let mm = 0; mm <= 100; mm++) {
-          const y = ry + mm * (rLen / 100);
-          const tickW = mm % 10 === 0 ? 28 : (mm % 5 === 0 ? 18 : 10);
-          c.beginPath();
-          c.moveTo(rx, y);
-          c.lineTo(rx + tickW, y);
-          c.stroke();
-          if (mm % 20 === 0) {
-            c.fillStyle = '#1e293b';
-            c.font = '600 14px Inter, sans-serif';
-            c.fillText(`${mm}`, rx + 34, y + 5);
-          }
-        }
-        c.fillStyle = '#475569';
-        c.font = '600 12px Inter, sans-serif';
-        c.fillText('mm', rx + 34, ry - 10);
-
-        const specs = [
-          { x: 165, y: 590, shootH: 235, curve: 32, rootL: 92, rootCurve: -26 },
-          { x: 295, y: 585, shootH: 185, curve: -22, rootL: 78, rootCurve: 18 },
-          { x: 425, y: 595, shootH: 270, curve: 18, rootL: 112, rootCurve: -14 },
-          { x: 555, y: 590, shootH: 215, curve: -28, rootL: 68, rootCurve: 22 },
-          { x: 685, y: 588, shootH: 255, curve: 12, rootL: 104, rootCurve: -20 },
-          { x: 810, y: 595, shootH: 135, curve: 26, rootL: 54, rootCurve: 15 },
-          { x: 925, y: 592, shootH: 165, curve: -18, rootL: 64, rootCurve: -12 }
-        ];
-
-        specs.forEach((sp) => {
-          c.strokeStyle = '#e7e5d8';
-          c.lineWidth = 4.2;
-          c.lineCap = 'round';
-          c.beginPath();
-          c.moveTo(sp.x, sp.y + 8);
-          c.quadraticCurveTo(sp.x + sp.rootCurve * 0.6, sp.y + sp.rootL * 0.55, sp.x + sp.rootCurve, sp.y + sp.rootL);
-          c.stroke();
-
-          c.lineWidth = 2.6;
-          c.beginPath();
-          c.moveTo(sp.x - 4, sp.y + 6);
-          c.quadraticCurveTo(sp.x - 18, sp.y + 28, sp.x - 24, sp.y + 42);
-          c.moveTo(sp.x + 5, sp.y + 6);
-          c.quadraticCurveTo(sp.x + 19, sp.y + 24, sp.x + 26, sp.y + 36);
-          c.stroke();
-
-          const sg = c.createLinearGradient(sp.x, sp.y, sp.x + sp.curve, sp.y - sp.shootH);
-          sg.addColorStop(0, '#dce8a2');
-          sg.addColorStop(0.35, '#9ed156');
-          sg.addColorStop(1, '#5fa832');
-          c.strokeStyle = sg;
-          c.lineWidth = 7;
-          c.beginPath();
-          c.moveTo(sp.x, sp.y - 4);
-          c.quadraticCurveTo(sp.x + sp.curve * 0.3, sp.y - sp.shootH * 0.55, sp.x + sp.curve, sp.y - sp.shootH);
-          c.stroke();
-
-          c.lineWidth = 4.5;
-          c.beginPath();
-          c.moveTo(sp.x + sp.curve * 0.25, sp.y - sp.shootH * 0.45);
-          c.quadraticCurveTo(sp.x + sp.curve + 24, sp.y - sp.shootH * 0.72, sp.x + sp.curve + 34, sp.y - sp.shootH * 0.82);
-          c.stroke();
-
-          c.save();
-          c.translate(sp.x, sp.y);
-          c.rotate(0.28);
-          const hullG = c.createRadialGradient(-4, -3, 2, 0, 0, 20);
-          hullG.addColorStop(0, '#f0be67');
-          hullG.addColorStop(1, '#b57b28');
-          c.fillStyle = hullG;
-          c.beginPath();
-          c.ellipse(0, 0, 17, 9.5, 0, 0, Math.PI * 2);
-          c.fill();
-          c.restore();
-        });
-
-        const demoImg = new Image();
-        demoImg.onload = () => {
-          state.queue = [];
-          state.queueIndex = -1;
-          renderQueueList();
-          state.bgMode = 'dark';
-          bgModeSelect.value = 'dark';
-          loadImageObject(demoImg, 'Demo_Rice_Assay', false);
-          state.calPoints = [{ x: rx, y: ry }, { x: rx, y: ry + rLen }];
-          state.knownLength = 100;
-          knownLengthInput.value = '100';
-          state.unit = 'mm';
-          unitSelect.value = 'mm';
-          runAutoDetect(true);
-        };
-        demoImg.src = off.toDataURL('image/png');
-      }
-
       // ============================================================
       // DARK MODE
       // ============================================================
@@ -2555,6 +2695,8 @@
         if (e.target.files?.length) handleUploadedFiles(e.target.files);
         fileInput.value = '';
       });
+
+      ['dragover', 'drop'].forEach(evt => window.addEventListener(evt, (e) => e.preventDefault()));
 
       [container, dropZone].forEach(el => {
         el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('ring-2', 'ring-emerald-500'); });
@@ -2577,13 +2719,9 @@
       btnUndo.addEventListener('click', undo);
       btnRedo.addEventListener('click', redo);
       btnDarkMode.addEventListener('click', () => setDarkMode(!document.documentElement.classList.contains('dark')));
-      btnLoadDemo.addEventListener('click', loadDemoTray);
       btnAutoDetect.addEventListener('click', () => runAutoDetect(false));
       btnRotate.addEventListener('click', rotateImage90);
 
-      btnZoomIn.addEventListener('click', () => zoomAt(1.25));
-      btnZoomOut.addEventListener('click', () => zoomAt(0.8));
-      btnZoomFit.addEventListener('click', fitImageToCanvas);
       btnFloatZoomIn.addEventListener('click', () => zoomAt(1.25));
       btnFloatZoomOut.addEventListener('click', () => zoomAt(0.8));
       btnFloatFit.addEventListener('click', fitImageToCanvas);
@@ -2598,6 +2736,7 @@
       modeButtons.calibrate.addEventListener('click', () => setMode('calibrate'));
       modeButtons.roi.addEventListener('click', () => setMode('roi'));
       modeButtons.addSeedling.addEventListener('click', () => setMode('addSeedling'));
+      modeButtons.addPoint.addEventListener('click', () => setMode('addPoint'));
       modeButtons.pan.addEventListener('click', () => setMode('pan'));
 
       knownLengthInput.addEventListener('input', () => {
@@ -2614,6 +2753,18 @@
       });
 
       bgModeSelect.addEventListener('change', () => { state.bgMode = bgModeSelect.value; });
+      maxSeedlingsInput.addEventListener('input', () => {
+        const v = parseInt(maxSeedlingsInput.value, 10);
+        state.maxSeedlings = v > 0 ? v : 0;
+      });
+      document.querySelectorAll('.maxcap-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.maxcap;
+          maxSeedlingsInput.value = val;
+          state.maxSeedlings = val ? parseInt(val, 10) : 0;
+        });
+      });
+      chkAlignBand.addEventListener('change', () => { state.alignBand = chkAlignBand.checked; });
       btnClearRoi.addEventListener('click', () => {
         state.roi = null;
         btnClearRoi.classList.add('hidden');
@@ -2628,19 +2779,47 @@
       chkShowLabels.addEventListener('change', () => { state.showLabels = chkShowLabels.checked; render(); });
       chkShowConf.addEventListener('change', () => { state.showConf = chkShowConf.checked; render(); });
 
-      btnRedrawShoot.addEventListener('click', () => setMode('redrawShoot'));
-      btnRedrawRoot.addEventListener('click', () => setMode('redrawRoot'));
+      function deleteSelectedVertex() {
+        const sv = state.selectedVertex;
+        if (!sv) return false;
+        const s = state.seedlings.find(x => x.id === sv.seedlingId);
+        if (!s || !s[sv.part]) { state.selectedVertex = null; return false; }
+        if (s[sv.part].length > 2) {
+          s[sv.part].splice(sv.index, 1);
+          state.selectedVertex = null;
+          updateUI(false);
+          commitHistory(`Removed 1 ${sv.part} point`);
+          showToast('Removed 1 point');
+        } else {
+          // Only 1 tip point remained on this line — clear just that line, keep the seedling!
+          s[sv.part] = [];
+          state.selectedVertex = null;
+          updateUI(false);
+          commitHistory(`Cleared ${sv.part} line`);
+          showToast(sv.part === 'shoot' ? 'Shoot line removed (seed kept)' : 'Root line removed (seed kept)');
+        }
+        return true;
+      }
+
+      btnRedrawShoot.addEventListener('click', () => { state.selectedVertex = null; setMode('redrawShoot'); });
+      btnRedrawRoot.addEventListener('click', () => { state.selectedVertex = null; setMode('redrawRoot'); });
+      btnDeletePoint.addEventListener('click', deleteSelectedVertex);
+      btnClearShoot.addEventListener('click', () => {
+        const s = state.seedlings.find(x => x.id === state.selectedId);
+        if (s) { s.shoot = []; state.selectedVertex = null; updateUI(false); commitHistory('Cleared shoot line'); showToast('Shoot removed (seed & root kept)'); }
+      });
       btnClearRoot.addEventListener('click', () => {
         const s = state.seedlings.find(x => x.id === state.selectedId);
-        if (s) { s.root = []; updateUI(false); commitHistory('Cleared root path'); showToast('Root set to 0'); }
+        if (s) { s.root = []; state.selectedVertex = null; updateUI(false); commitHistory('Cleared root line'); showToast('Root removed (seed & shoot kept)'); }
       });
       btnDeleteSelected.addEventListener('click', () => {
         if (!state.selectedId) return;
         state.seedlings = state.seedlings.filter(x => x.id !== state.selectedId);
         state.selectedId = state.seedlings[0]?.id ?? null;
+        state.selectedVertex = null;
         updateUI(false);
-        commitHistory('Deleted selected seedling');
-        showToast('Seedling deleted');
+        commitHistory('Deleted 1 seedling');
+        showToast('Deleted selected seedling');
       });
 
       // Right Panel Tabs
@@ -2765,7 +2944,7 @@
         else if (k === 'h') setMode('pan');
         else if (k === 'd') runAutoDetect(false);
         else if (k === 't') setDarkMode(!document.documentElement.classList.contains('dark'));
-        else if (k === 'delete' || k === 'backspace') btnDeleteSelected.click();
+        else if (k === 'delete' || k === 'backspace') { if (!deleteSelectedVertex()) btnDeleteSelected.click(); }
         else if (k === '[') btnPrevImg.click();
         else if (k === ']') btnNextImg.click();
         else if (k === '+' || k === '=') zoomAt(1.25);
@@ -2779,13 +2958,17 @@
       });
 
       window.addEventListener('resize', resizeCanvas);
+      if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(container);
 
       // ============================================================
       // INIT
       // ============================================================
-      setDarkMode(safeStorageGet('seedlingscan:dark') === '1');
+      {
+        const stored = safeStorageGet('seedlingscan:dark');
+        setDarkMode(stored !== null ? stored === '1' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+      }
       resizeCanvas();
-      loadDemoTray();
+      updateUI(false);
     })();
   </script>
 </body>
