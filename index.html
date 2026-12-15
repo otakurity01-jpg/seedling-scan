@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SeedlingScan — Automated Shoot & Root Length Analyzer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    :root {
+      color-scheme: light;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .canvas-stage {
+      touch-action: none;
+      background-image:
+        linear-gradient(45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1e293b 75%),
+        linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #0f172a;
+    }
+    .tool-btn {
+      transition: all 140ms ease;
+    }
+    .tool-btn.active {
+      background-color: #059669;
+      color: #ffffff;
+      border-color: #059669;
+      box-shadow: 0 1px 3px rgba(5, 150, 105, 0.35);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .canvas-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 45 !important;
+      height: 100dvh !important;
+      width: 100vw !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+      html.dark{color-scheme:dark}
+    .dark body{background:#0b1220;color:#e2e8f0}
+    .dark .bg-white,.dark .bg-white\/95{background-color:#111827!important}
+    .dark .bg-slate-50,.dark .hover\:bg-slate-50:hover,.dark .hover\:bg-slate-100:hover{background-color:#1e293b!important}
+    .dark .border-slate-200,.dark .border-slate-300,.dark .divide-slate-100>*{border-color:#334155!important}
+    .dark .text-slate-700,.dark .text-slate-800,.dark .text-slate-900{color:#e2e8f0!important}
+    .dark .text-slate-500,.dark .text-slate-600,.dark .text-slate-400{color:#94a3b8!important}
+    .dark input,.dark select{background:#0f172a;color:#e2e8f0;border-color:#334155}
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21V9m0 0c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6zm0 0c0-3-2-5-5-5 0 3 2 5 5 5zm-3 12c-1-1.5-2-2.5-3.5-3m6.5 3c1-1.5 2-2.5 3.5-3" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">SeedlingScan</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block leading-tight">Automated Shoot &amp; Root Phenotyping Tool</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <label for="fileInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+          </svg>
+          <span>Upload Photo</span>
+        </label>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png" multiple class="hidden" />
+
+        <button id="btnLoadDemo" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition" title="Load built-in demo tray">
+          <span>Demo</span>
+        </button>
+
+        <button id="btnHelp" type="button" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 transition" title="Quick Guide">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M12 22a10 10 0 100-20 10 10 0 000 20z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Column: Toolbar + Interactive Canvas -->
+    <section class="lg:col-span-8 flex flex-col gap-3 min-w-0">
+
+      <!-- Workflow Toolbar -->
+      <div class="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm flex flex-col gap-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 sm:pb-0">
+          <!-- Mode Buttons -->
+          <button id="modeSelect" type="button" class="tool-btn active shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50" title="Select and drag seed, shoot, or root points">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" /></svg>
+            <span>Edit / Drag</span>
+          </button>
+
+          <button id="modeCalibrate" type="button" class="tool-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50" title="Click 2 points on your ruler to set the millimeter scale">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l14-14 4 4-14 14H3v-4z" /></svg>
+            <span>1. Set Ruler</span>
+          </button>
+
+          <button id="modeRoi" type="button" class="tool-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50" title="Optional: draw a box around seedlings to ignore glare and ruler">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2" /></svg>
+            <span>Scan Box</span>
+          </button>
+
+          <button id="btnAutoDetect" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition" title="Automatically detect seeds, shoots, and roots">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            <span>2. Auto-Detect</span>
+          </button>
+
+          <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+
+          <button id="modeAddSeedling" type="button" class="tool-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50" title="Manually add a new seedling (Seed -> Shoot -> Root)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            <span>Add Manual</span>
+          </button>
+
+          <button id="modePan" type="button" class="tool-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50" title="Pan zoomed image">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V6a1.5 1.5 0 013 0v4m0-4.5V4a1.5 1.5 0 013 0v6m0-4.5V6a1.5 1.5 0 013 0v5.5m0-3.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-2a6 6 0 01-6-6v-2.5a1.5 1.5 0 013 0" /></svg>
+            <span>Pan</span>
+          </button>
+
+          <div class="ml-auto flex items-center gap-1">
+            <button id="btnRotate" type="button" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition" title="Rotate photo 90° clockwise">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M20.49 9A9 9 0 005.64 5.64L4 9m16 6l-1.64 3.36A9 9 0 013.51 15" /></svg>
+            </button>
+            <button id="btnZoomOut" type="button" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition" title="Zoom out">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" /></svg>
+            </button>
+            <span id="zoomLabel" class="text-[11px] font-semibold text-slate-600 w-10 text-center">100%</span>
+            <button id="btnZoomIn" type="button" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition" title="Zoom in">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" /></svg>
+            </button>
+            <button id="btnZoomFit" type="button" class="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50 transition" title="Fit image to screen">Fit</button>
+          </div>
+        </div>
+
+        <!-- Secondary Context Strip: Calibration + Detection Settings -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-medium text-slate-500">Ruler Known Length:</span>
+            <div class="inline-flex items-center rounded-lg border border-slate-300 overflow-hidden bg-white">
+              <input id="knownLengthInput" type="number" min="1" step="1" value="100" class="w-16 px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none" />
+              <select id="unitSelect" class="bg-slate-50 border-l border-slate-200 px-1.5 py-1 text-xs font-medium text-slate-700 focus:outline-none">
+                <option value="mm" selected>mm</option>
+                <option value="cm">cm</option>
+              </select>
+            </div>
+            <span id="scaleStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Calibrated
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btnToggleSettings" type="button" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+              <span>Detection Tuning</span>
+            </button>
+            <button id="btnClearRoi" type="button" class="hidden text-xs font-medium text-amber-700 hover:text-amber-900 underline">Clear Scan Box</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Detection Tuning Panel -->
+        <div id="settingsPanel" class="hidden pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 -mx-2.5 -mb-2.5 p-2.5 rounded-b-xl">
+          <div>
+            <div class="flex justify-between mb-1">
+              <label for="sliderSeedSens" class="font-medium text-slate-700">Seed Sensitivity</label>
+              <span id="valSeedSens" class="text-slate-500 font-mono">55</span>
+            </div>
+            <input id="sliderSeedSens" type="range" min="20" max="90" value="55" class="w-full accent-emerald-600" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1">
+              <label for="sliderRootSens" class="font-medium text-slate-700">Root Brightness Cutoff</label>
+              <span id="valRootSens" class="text-slate-500 font-mono">32</span>
+            </div>
+            <input id="sliderRootSens" type="range" min="14" max="70" value="32" class="w-full accent-sky-600" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1">
+              <label for="sliderShootSens" class="font-medium text-slate-700">Shoot Green Threshold</label>
+              <span id="valShootSens" class="text-slate-500 font-mono">12</span>
+            </div>
+            <input id="sliderShootSens" type="range" min="4" max="35" value="12" class="w-full accent-emerald-600" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Instruction Banner (for Calibrate / Add Manual / ROI modes) -->
+      <div id="modeBanner" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+          <span id="modeBannerText" class="font-medium"></span>
+        </div>
+        <div id="modeBannerActions" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <!-- Canvas Viewport -->
+      <div id="canvasContainer" class="canvas-stage relative rounded-xl border border-slate-300 overflow-hidden shadow-inner h-[52vh] min-h-[340px] sm:h-[540px] lg:h-[620px] select-none">
+        <canvas id="mainCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Floating Legend -->
+        <div class="absolute bottom-2.5 left-2.5 bg-slate-900/80 backdrop-blur-sm text-white text-[10px] sm:text-[11px] px-2 sm:px-2.5 py-1.5 rounded-lg flex flex-wrap items-center gap-2 sm:gap-3 pointer-events-none">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400"></span>Seed</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400"></span>Shoot</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-sky-400"></span>Root</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 sm:w-2.5 h-0.5 bg-rose-400"></span>Ruler</span>
+        </div>
+
+        <!-- Floating Easy-Zoom & Fullscreen Controls (Touch-Friendly) -->
+        <div class="absolute bottom-2.5 right-2.5 bg-slate-900/85 backdrop-blur-sm border border-slate-700/70 text-white rounded-xl px-2 py-1.5 shadow-lg flex items-center gap-1.5">
+          <button id="btnFloatZoomOut" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 flex items-center justify-center text-base font-bold transition" title="Zoom out" aria-label="Zoom out">&minus;</button>
+          <input id="zoomSlider" type="range" min="25" max="600" value="100" step="5" class="w-16 sm:w-24 accent-emerald-400 cursor-pointer" aria-label="Zoom level" />
+          <button id="btnFloatZoomIn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 flex items-center justify-center text-base font-bold transition" title="Zoom in" aria-label="Zoom in">+</button>
+          <button id="btnFloatFit" type="button" class="h-8 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold transition" title="Fit photo">Fit</button>
+          <button id="btnFullscreen" type="button" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 flex items-center justify-center transition" title="Toggle fullscreen view" aria-label="Toggle fullscreen">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4m12-4v4h-4" /></svg>
+          </button>
+        </div>
+
+        <!-- Floating Selected Seedling Quick Controls -->
+        <div id="selectedOverlayBar" class="hidden absolute top-2.5 left-2.5 right-2.5 sm:right-auto bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg shadow-md px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+          <span id="selectedLabel" class="font-bold text-slate-800 mr-1">#1</span>
+          <button id="btnRedrawShoot" type="button" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium border border-emerald-200 transition">Redraw Shoot</button>
+          <button id="btnRedrawRoot" type="button" class="px-2 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 font-medium border border-sky-200 transition">Redraw Root</button>
+          <button id="btnClearRoot" type="button" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition" title="Set root length to 0">No Root</button>
+          <button id="btnDeleteSelected" type="button" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium border border-rose-200 transition">Delete</button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-slate-500 px-1">
+        Tip: Pinch with two fingers (or use the zoom slider / mouse wheel) to zoom in anytime. In <strong>Edit / Drag</strong> mode, drag any colored dot to fine-tune a tip or curve; double-tap/click a line to add a bend point.
+      </p>
+    </section>
+
+    <!-- Right Column: Results Table & Export -->
+    <aside class="lg:col-span-4 flex flex-col gap-3 min-w-0">
+
+      <!-- Sample Metadata + Quick Stats -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <label for="sampleNameInput" class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Sample / Treatment ID</label>
+          <span id="seedlingCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0 seedlings</span>
+        </div>
+        <input id="sampleNameInput" type="text" value="Demo_Tray_Rep1" placeholder="e.g. Isolate-A_Rep1" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+
+        <!-- Summary KPI Cards -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-lg bg-emerald-50/70 border border-emerald-100 p-2.5 text-center">
+            <div class="text-[11px] font-medium text-emerald-700">Mean Shoot</div>
+            <div id="kpiMeanShoot" class="text-base font-bold text-emerald-900 mt-0.5">—</div>
+            <div id="kpiSdShoot" class="text-[10px] text-emerald-600">SD: —</div>
+          </div>
+          <div class="rounded-lg bg-sky-50/70 border border-sky-100 p-2.5 text-center">
+            <div class="text-[11px] font-medium text-sky-700">Mean Root</div>
+            <div id="kpiMeanRoot" class="text-base font-bold text-sky-900 mt-0.5">—</div>
+            <div id="kpiSdRoot" class="text-[10px] text-sky-600">SD: —</div>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-center">
+            <div class="text-[11px] font-medium text-slate-600">Mean Total</div>
+            <div id="kpiMeanTotal" class="text-base font-bold text-slate-900 mt-0.5">—</div>
+            <div id="kpiSdTotal" class="text-[10px] text-slate-500">SD: —</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Measurements Table Card -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col flex-1 min-h-[340px] overflow-hidden">
+        <div class="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-800">Measurements Table</h2>
+          <div class="flex items-center gap-1.5">
+            <button id="btnCopyTable" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition" title="Copy tab-separated table for Excel or Google Sheets">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3" /></svg>
+              <span>Copy for Excel</span>
+            </button>
+            <button id="btnCopyNumbers" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="Copy shoot and root columns without headers">
+              Numbers Only
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-auto custom-scroll flex-1 max-h-[380px] lg:max-h-[430px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th class="py-2 px-2.5 font-semibold w-10">#</th>
+                <th class="py-2 px-2.5 font-semibold">Shoot (<span class="unit-label">mm</span>)</th>
+                <th class="py-2 px-2.5 font-semibold">Root (<span class="unit-label">mm</span>)</th>
+                <th class="py-2 px-2.5 font-semibold">Total (<span class="unit-label">mm</span>)</th>
+                <th class="py-2 px-2 font-semibold text-right w-10"></th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- Bottom Export Actions -->
+        <div class="p-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" /></svg>
+              <span>CSV</span>
+            </button>
+            <button id="btnExportImg" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+              <span>Annotated PNG</span>
+            </button>
+          </div>
+          <button id="btnClearAll" type="button" class="text-xs font-medium text-rose-600 hover:text-rose-800 px-2 py-1 rounded hover:bg-rose-50 transition">
+            Clear All
+          </button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 translate-y-20 opacity-0 transition-all duration-200 pointer-events-none bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <span id="toastText"></span>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">Quick Guide &amp; GitHub Pages Tips</h3>
+        <button id="btnCloseHelp" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <ol class="space-y-2.5 text-xs sm:text-sm text-slate-600 list-decimal pl-5">
+        <li><strong class="text-slate-800">Upload your photo</strong> from any phone or computer. Photos work in either horizontal or vertical orientation.</li>
+        <li><strong class="text-slate-800">Set Ruler:</strong> Click <em>1. Set Ruler</em>, tap two marks on your ruler (e.g., 0 and 100 mm), and enter the distance in the Known Length box.</li>
+        <li><strong class="text-slate-800">Auto-Detect:</strong> Click <em>2. Auto-Detect</em> to find seeds, green shoots, and pale roots automatically. If glare or a ruler interferes, draw a <em>Scan Box</em> around the seedlings first.</li>
+        <li><strong class="text-slate-800">Adjust or Add Manually:</strong> Drag any amber (seed), green (shoot), or blue (root) dot. Double-click a line to add a bend point; right-click a point to delete it. Use <em>Add Manual</em> for missed seedlings.</li>
+        <li><strong class="text-slate-800">Copy &amp; Paste:</strong> Click <em>Copy for Excel</em> and paste directly into Excel, Google Sheets, R, or SPSS.</li>
+      </ol>
+      <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+        <button id="btnCloseHelpOk" type="button" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Clear Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+      <h3 class="text-base font-bold text-slate-900">Clear all seedlings?</h3>
+      <p class="text-xs sm:text-sm text-slate-600 mt-1.5">This removes all detected and manual measurements from the current photo. Your ruler calibration stays intact.</p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="btnCancelClear" type="button" class="px-3.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-medium hover:bg-slate-50">Cancel</button>
+        <button id="btnConfirmClear" type="button" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // STATE
+      // ============================================================
+      const state = {
+        img: null,
+        imgW: 0,
+        imgH: 0,
+        // Viewport transform
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+        // Modes: 'select' | 'calibrate' | 'roi' | 'addSeedling' | 'redrawShoot' | 'redrawRoot' | 'pan'
+        mode: 'select',
+        // Calibration
+        calPoints: [], // [{x, y}, {x, y}] in image coords
+        knownLength: 100,
+        unit: 'mm',
+        // Optional ROI in image coords: {x, y, w, h}
+        roi: null,
+        roiDraft: null,
+        // Seedlings: [{ id, seed: {x, y}, shoot: [{x, y}, ...], root: [{x, y}, ...] }]
+        seedlings: [],
+        selectedId: null,
+        nextId: 1,
+        // Manual drawing draft
+        manualStage: null, // 'seed' | 'shoot' | 'root'
+        manualDraft: null,
+        // Dragging
+        dragTarget: null, // { type: 'seed'|'shoot'|'root'|'cal'|'pan'|'roi', seedlingId, index, startX, startY, origOffsetX, origOffsetY }
+        pointerImg: null,
+        // Detection tuning
+        seedSens: 55,
+        rootSens: 32,
+        shootSens: 12
+      };
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const canvas = document.getElementById('mainCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvasContainer');
+      const fileInput = document.getElementById('fileInput');
+      const btnLoadDemo = document.getElementById('btnLoadDemo');
+      const btnAutoDetect = document.getElementById('btnAutoDetect');
+      const btnRotate = document.getElementById('btnRotate');
+      const btnZoomIn = document.getElementById('btnZoomIn');
+      const btnZoomOut = document.getElementById('btnZoomOut');
+      const btnZoomFit = document.getElementById('btnZoomFit');
+      const zoomLabel = document.getElementById('zoomLabel');
+      const btnFloatZoomIn = document.getElementById('btnFloatZoomIn');
+      const btnFloatZoomOut = document.getElementById('btnFloatZoomOut');
+      const btnFloatFit = document.getElementById('btnFloatFit');
+      const zoomSlider = document.getElementById('zoomSlider');
+      const btnFullscreen = document.getElementById('btnFullscreen');
+
+      const modeButtons = {
+        select: document.getElementById('modeSelect'),
+        calibrate: document.getElementById('modeCalibrate'),
+        roi: document.getElementById('modeRoi'),
+        addSeedling: document.getElementById('modeAddSeedling'),
+        pan: document.getElementById('modePan')
+      };
+
+      const knownLengthInput = document.getElementById('knownLengthInput');
+      const unitSelect = document.getElementById('unitSelect');
+      const scaleStatusBadge = document.getElementById('scaleStatusBadge');
+      const btnToggleSettings = document.getElementById('btnToggleSettings');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const btnClearRoi = document.getElementById('btnClearRoi');
+
+      const sliderSeedSens = document.getElementById('sliderSeedSens');
+      const sliderRootSens = document.getElementById('sliderRootSens');
+      const sliderShootSens = document.getElementById('sliderShootSens');
+      const valSeedSens = document.getElementById('valSeedSens');
+      const valRootSens = document.getElementById('valRootSens');
+      const valShootSens = document.getElementById('valShootSens');
+
+      const modeBanner = document.getElementById('modeBanner');
+      const modeBannerText = document.getElementById('modeBannerText');
+      const modeBannerActions = document.getElementById('modeBannerActions');
+
+      const selectedOverlayBar = document.getElementById('selectedOverlayBar');
+      const selectedLabel = document.getElementById('selectedLabel');
+      const btnRedrawShoot = document.getElementById('btnRedrawShoot');
+      const btnRedrawRoot = document.getElementById('btnRedrawRoot');
+      const btnClearRoot = document.getElementById('btnClearRoot');
+      const btnDeleteSelected = document.getElementById('btnDeleteSelected');
+
+      const sampleNameInput = document.getElementById('sampleNameInput');
+      const seedlingCountBadge = document.getElementById('seedlingCountBadge');
+      const kpiMeanShoot = document.getElementById('kpiMeanShoot');
+      const kpiSdShoot = document.getElementById('kpiSdShoot');
+      const kpiMeanRoot = document.getElementById('kpiMeanRoot');
+      const kpiSdRoot = document.getElementById('kpiSdRoot');
+      const kpiMeanTotal = document.getElementById('kpiMeanTotal');
+      const kpiSdTotal = document.getElementById('kpiSdTotal');
+      const tableBody = document.getElementById('tableBody');
+
+      const btnCopyTable = document.getElementById('btnCopyTable');
+      const btnCopyNumbers = document.getElementById('btnCopyNumbers');
+      const btnExportCsv = document.getElementById('btnExportCsv');
+      const btnExportImg = document.getElementById('btnExportImg');
+      const btnClearAll = document.getElementById('btnClearAll');
+
+      const btnHelp = document.getElementById('btnHelp');
+      const helpModal = document.getElementById('helpModal');
+      const btnCloseHelp = document.getElementById('btnCloseHelp');
+      const btnCloseHelpOk = document.getElementById('btnCloseHelpOk');
+
+      const confirmModal = document.getElementById('confirmModal');
+      const btnCancelClear = document.getElementById('btnCancelClear');
+      const btnConfirmClear = document.getElementById('btnConfirmClear');
+
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      let toastTimer = null;
+
+      // ============================================================
+      // UTILITIES
+      // ============================================================
+      function showToast(msg) {
+        toastText.textContent = msg;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('translate-y-20', 'opacity-0');
+        }, 2600);
+      }
+
+      function dist(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      function polylineLengthPx(pts) {
+        if (!pts || pts.length < 2) return 0;
+        let total = 0;
+        for (let i = 1; i < pts.length; i++) {
+          total += dist(pts[i - 1], pts[i]);
+        }
+        return total;
+      }
+
+      function getPxPerUnit() {
+        if (state.calPoints.length === 2 && state.knownLength > 0) {
+          const px = dist(state.calPoints[0], state.calPoints[1]);
+          if (px > 1) return px / state.knownLength;
+        }
+        return null;
+      }
+
+      function formatLength(px) {
+        const ppu = getPxPerUnit();
+        if (!ppu) return `${Math.round(px)} px`;
+        const val = px / ppu;
+        return state.unit === 'cm' ? val.toFixed(2) : val.toFixed(1);
+      }
+
+      function rawLength(px) {
+        const ppu = getPxPerUnit();
+        if (!ppu) return px;
+        return px / ppu;
+      }
+
+      function calcStats(values) {
+        if (!values.length) return { mean: null, sd: null };
+        const mean = values.reduce((a, b) => a + b, 0) / values.length;
+        if (values.length < 2) return { mean, sd: 0 };
+        const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / (values.length - 1);
+        return { mean, sd: Math.sqrt(variance) };
+      }
+
+      function screenToImage(sx, sy) {
+        return {
+          x: (sx - state.offsetX) / state.scale,
+          y: (sy - state.offsetY) / state.scale
+        };
+      }
+
+      function imageToScreen(ix, iy) {
+        return {
+          x: ix * state.scale + state.offsetX,
+          y: iy * state.scale + state.offsetY
+        };
+      }
+
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      function pointToSegmentDist(p, a, b) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return dist(p, a);
+        let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return dist(p, { x: a.x + t * dx, y: a.y + t * dy });
+      }
+
+      // Ramer-Douglas-Peucker polyline simplification
+      function simplifyPolyline(points, epsilon) {
+        if (points.length <= 2) return points;
+        let maxD = 0;
+        let idx = 0;
+        const first = points[0];
+        const last = points[points.length - 1];
+        for (let i = 1; i < points.length - 1; i++) {
+          const d = pointToSegmentDist(points[i], first, last);
+          if (d > maxD) {
+            maxD = d;
+            idx = i;
+          }
+        }
+        if (maxD > epsilon) {
+          const left = simplifyPolyline(points.slice(0, idx + 1), epsilon);
+          const right = simplifyPolyline(points.slice(idx), epsilon);
+          return left.slice(0, -1).concat(right);
+        }
+        return [first, last];
+      }
+
+      // ============================================================
+      // RGB -> HSV
+      // ============================================================
+      function rgbToHsv(r, g, b) {
+        const rf = r / 255, gf = g / 255, bf = b / 255;
+        const max = Math.max(rf, gf, bf);
+        const min = Math.min(rf, gf, bf);
+        const d = max - min;
+        let h = 0;
+        if (d > 0) {
+          if (max === rf) h = 60 * (((gf - bf) / d) % 6);
+          else if (max === gf) h = 60 * ((bf - rf) / d + 2);
+          else h = 60 * ((rf - gf) / d + 4);
+          if (h < 0) h += 360;
+        }
+        const s = max === 0 ? 0 : d / max;
+        return { h, s, v: max };
+      }
+
+      // ============================================================
+      // CANVAS SIZING & FIT
+      // ============================================================
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      function fitImageToCanvas() {
+        if (!state.img) return;
+        const rect = container.getBoundingClientRect();
+        const pad = 20;
+        const availW = Math.max(100, rect.width - pad * 2);
+        const availH = Math.max(100, rect.height - pad * 2);
+        state.scale = Math.min(availW / state.imgW, availH / state.imgH);
+        state.offsetX = (rect.width - state.imgW * state.scale) / 2;
+        state.offsetY = (rect.height - state.imgH * state.scale) / 2;
+        updateZoomLabel();
+        render();
+      }
+
+      function updateZoomLabel() {
+        const pct = Math.round(state.scale * 100);
+        zoomLabel.textContent = `${pct}%`;
+        if (zoomSlider) {
+          zoomSlider.value = String(Math.max(25, Math.min(600, pct)));
+        }
+      }
+
+      function setZoomScale(targetScale, cx, cy) {
+        if (!state.img) return;
+        const rect = container.getBoundingClientRect();
+        const px = cx !== undefined ? cx : rect.width / 2;
+        const py = cy !== undefined ? cy : rect.height / 2;
+        const imgPt = screenToImage(px, py);
+        state.scale = Math.max(0.1, Math.min(12, targetScale));
+        state.offsetX = px - imgPt.x * state.scale;
+        state.offsetY = py - imgPt.y * state.scale;
+        updateZoomLabel();
+        render();
+      }
+
+      function zoomAt(factor, cx, cy) {
+        if (!state.img) return;
+        const rect = container.getBoundingClientRect();
+        const px = cx !== undefined ? cx : rect.width / 2;
+        const py = cy !== undefined ? cy : rect.height / 2;
+        const imgPt = screenToImage(px, py);
+        const newScale = Math.max(0.1, Math.min(12, state.scale * factor));
+        state.scale = newScale;
+        state.offsetX = px - imgPt.x * state.scale;
+        state.offsetY = py - imgPt.y * state.scale;
+        updateZoomLabel();
+        render();
+      }
+
+      // ============================================================
+      // MODE MANAGEMENT
+      // ============================================================
+      function setMode(newMode) {
+        state.mode = newMode;
+        state.manualStage = null;
+        state.manualDraft = null;
+        state.roiDraft = null;
+
+        Object.entries(modeButtons).forEach(([k, btn]) => {
+          if (btn) btn.classList.toggle('active', k === newMode);
+        });
+
+        modeBannerActions.innerHTML = '';
+
+        if (newMode === 'calibrate') {
+          state.calPoints = [];
+          modeBanner.classList.remove('hidden');
+          modeBannerText.textContent = 'Ruler Calibration: Tap or click Point 1 on your ruler, then Point 2.';
+          canvas.style.cursor = 'crosshair';
+        } else if (newMode === 'roi') {
+          modeBanner.classList.remove('hidden');
+          modeBannerText.textContent = 'Scan Box: Click and drag a rectangle around your seedlings (excluding ruler & glare).';
+          canvas.style.cursor = 'crosshair';
+        } else if (newMode === 'addSeedling') {
+          state.manualStage = 'seed';
+          state.manualDraft = { seed: null, shoot: [], root: [] };
+          modeBanner.classList.remove('hidden');
+          modeBannerText.textContent = 'Step 1/3: Tap or click on the SEED center.';
+          addBannerCancel();
+          canvas.style.cursor = 'crosshair';
+        } else if (newMode === 'redrawShoot') {
+          state.manualStage = 'shoot';
+          const s = state.seedlings.find(x => x.id === state.selectedId);
+          if (!s) { setMode('select'); return; }
+          state.manualDraft = { seed: { ...s.seed }, shoot: [{ ...s.seed }], root: s.root };
+          modeBanner.classList.remove('hidden');
+          modeBannerText.textContent = 'Redraw Shoot: Click along the green shoot to its tip, then press Finish Shoot.';
+          addBannerFinish('Finish Shoot', () => commitRedraw('shoot'));
+          addBannerCancel();
+          canvas.style.cursor = 'crosshair';
+        } else if (newMode === 'redrawRoot') {
+          state.manualStage = 'root';
+          const s = state.seedlings.find(x => x.id === state.selectedId);
+          if (!s) { setMode('select'); return; }
+          state.manualDraft = { seed: { ...s.seed }, shoot: s.shoot, root: [{ ...s.seed }] };
+          modeBanner.classList.remove('hidden');
+          modeBannerText.textContent = 'Redraw Root: Click along the longest root to its tip, then press Finish Root.';
+          addBannerFinish('Finish Root', () => commitRedraw('root'));
+          addBannerCancel();
+          canvas.style.cursor = 'crosshair';
+        } else if (newMode === 'pan') {
+          modeBanner.classList.add('hidden');
+          canvas.style.cursor = 'grab';
+        } else {
+          modeBanner.classList.add('hidden');
+          canvas.style.cursor = 'default';
+        }
+        render();
+      }
+
+      function addBannerFinish(label, handler) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold';
+        btn.textContent = label;
+        btn.addEventListener('click', handler);
+        modeBannerActions.appendChild(btn);
+      }
+
+      function addBannerCancel() {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-xs font-medium';
+        btn.textContent = 'Cancel';
+        btn.addEventListener('click', () => setMode('select'));
+        modeBannerActions.appendChild(btn);
+      }
+
+      function advanceManualAdd() {
+        if (state.manualStage === 'shoot') {
+          state.manualStage = 'root';
+          state.manualDraft.root = [{ ...state.manualDraft.seed }];
+          modeBannerText.textContent = 'Step 3/3: Click along the longest ROOT to its tip (or press Finish Seedling if no root).';
+          modeBannerActions.innerHTML = '';
+          addBannerFinish('Finish Seedling', commitManualSeedling);
+          addBannerCancel();
+          render();
+        } else if (state.manualStage === 'root') {
+          commitManualSeedling();
+        }
+      }
+
+      function commitManualSeedling() {
+        if (!state.manualDraft || !state.manualDraft.seed) {
+          setMode('select');
+          return;
+        }
+        const item = {
+          id: state.nextId++,
+          seed: state.manualDraft.seed,
+          shoot: state.manualDraft.shoot.length >= 2 ? state.manualDraft.shoot : [],
+          root: state.manualDraft.root.length >= 2 ? state.manualDraft.root : []
+        };
+        state.seedlings.push(item);
+        state.selectedId = item.id;
+        setMode('select');
+        updateUI();
+        showToast('Manual seedling added');
+      }
+
+      function commitRedraw(part) {
+        const s = state.seedlings.find(x => x.id === state.selectedId);
+        if (s && state.manualDraft) {
+          if (part === 'shoot') s.shoot = state.manualDraft.shoot.length >= 2 ? state.manualDraft.shoot : [];
+          if (part === 'root') s.root = state.manualDraft.root.length >= 2 ? state.manualDraft.root : [];
+        }
+        setMode('select');
+        updateUI();
+        showToast(part === 'shoot' ? 'Shoot updated' : 'Root updated');
+      }
+
+      // ============================================================
+      // AUTOMATIC SEED + SHOOT + ROOT DETECTION ENGINE
+      // ============================================================
+      function runAutoDetect() {
+        if (!state.img) {
+          showToast('Upload a photo first');
+          return;
+        }
+
+        // Downscale to max 860px for fast, smooth CV in browser
+        const maxDim = 860;
+        const ratio = Math.min(1, maxDim / Math.max(state.imgW, state.imgH));
+        const w = Math.max(16, Math.round(state.imgW * ratio));
+        const h = Math.max(16, Math.round(state.imgH * ratio));
+
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(state.img, 0, 0, w, h);
+        const imgData = octx.getImageData(0, 0, w, h).data;
+
+        // ROI bounds in downscaled coordinates
+        let rx0 = 0, ry0 = 0, rx1 = w - 1, ry1 = h - 1;
+        if (state.roi) {
+          rx0 = Math.max(0, Math.floor(state.roi.x * ratio));
+          ry0 = Math.max(0, Math.floor(state.roi.y * ratio));
+          rx1 = Math.min(w - 1, Math.ceil((state.roi.x + state.roi.w) * ratio));
+          ry1 = Math.min(h - 1, Math.ceil((state.roi.y + state.roi.h) * ratio));
+        }
+
+        const n = w * h;
+        const lum = new Uint8Array(n);
+        const seedMask = new Uint8Array(n);
+        const shootMask = new Uint8Array(n);
+
+        // Tuning parameters derived from sliders
+        const seedSensNorm = (state.seedSens - 20) / 70; // 0..1
+        const minSeedSat = 0.34 - seedSensNorm * 0.16;   // 0.34 down to 0.18
+        const minSeedRB = 38 - seedSensNorm * 20;        // 38 down to 18
+        const minShootGB = state.shootSens;              // default 12
+        const rootDelta = state.rootSens;                // default 32
+
+        // 1. Classify Seed and Green Shoot pixels
+        for (let y = ry0; y <= ry1; y++) {
+          const rowOff = y * w;
+          for (let x = rx0; x <= rx1; x++) {
+            const idx = rowOff + x;
+            const p = idx * 4;
+            const r = imgData[p], g = imgData[p + 1], b = imgData[p + 2];
+            const l = (r * 77 + g * 150 + b * 29) >> 8;
+            lum[idx] = l;
+
+            const hsv = rgbToHsv(r, g, b);
+
+            // Golden / tan / brown rice grain seed
+            if (
+              hsv.h >= 14 && hsv.h <= 52 &&
+              hsv.s >= minSeedSat &&
+              hsv.v >= 0.28 &&
+              (r - b) >= minSeedRB &&
+              r >= g - 6
+            ) {
+              seedMask[idx] = 1;
+            }
+
+            // Green / yellow-green shoot tissue
+            if (
+              hsv.h >= 48 && hsv.h <= 162 &&
+              hsv.s >= 0.14 &&
+              hsv.v >= 0.22 &&
+              (g - b) >= minShootGB
+            ) {
+              shootMask[idx] = 1;
+            }
+          }
+        }
+
+        // 2. Build local background luminance grid (24px cells, 25th percentile)
+        const cellSize = 24;
+        const gxCount = Math.ceil(w / cellSize);
+        const gyCount = Math.ceil(h / cellSize);
+        const bgGrid = new Uint8Array(gxCount * gyCount);
+        const sampleBuf = [];
+
+        for (let gy = 0; gy < gyCount; gy++) {
+          for (let gx = 0; gx < gxCount; gx++) {
+            sampleBuf.length = 0;
+            const yStart = gy * cellSize;
+            const yEnd = Math.min(h, yStart + cellSize);
+            const xStart = gx * cellSize;
+            const xEnd = Math.min(w, xStart + cellSize);
+            for (let y = yStart; y < yEnd; y += 2) {
+              const rOff = y * w;
+              for (let x = xStart; x < xEnd; x += 2) {
+                sampleBuf.push(lum[rOff + x]);
+              }
+            }
+            sampleBuf.sort((a, b) => a - b);
+            bgGrid[gy * gxCount + gx] = sampleBuf[Math.floor(sampleBuf.length * 0.25)] || 30;
+          }
+        }
+
+        // 3. Build pale root candidate mask (brighter than local background, not green shoot)
+        const rootMask = new Uint8Array(n);
+        for (let y = ry0; y <= ry1; y++) {
+          const gy = Math.min(gyCount - 1, Math.floor(y / cellSize));
+          const rowOff = y * w;
+          for (let x = rx0; x <= rx1; x++) {
+            const idx = rowOff + x;
+            if (shootMask[idx]) continue;
+            const gx = Math.min(gxCount - 1, Math.floor(x / cellSize));
+            const localBg = bgGrid[gy * gxCount + gx];
+            // Ignore blown-out glare background regions where localBg itself is very bright
+            if (localBg > 165) continue;
+            if (lum[idx] >= localBg + rootDelta) {
+              rootMask[idx] = 1;
+            }
+          }
+        }
+
+        // Helper: 1px binary dilation
+        function dilate(src, iterations) {
+          let cur = src;
+          for (let it = 0; it < iterations; it++) {
+            const next = new Uint8Array(cur);
+            for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
+              const rOff = y * w;
+              for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
+                const idx = rOff + x;
+                if (cur[idx]) continue;
+                if (cur[idx - 1] || cur[idx + 1] || cur[idx - w] || cur[idx + w]) {
+                  next[idx] = 1;
+                }
+              }
+            }
+            cur = next;
+          }
+          return cur;
+        }
+
+        // Dilate seed mask slightly to bridge splits in a single grain
+        const seedDilated = dilate(seedMask, 2);
+        const shootDilated = dilate(shootMask, 2);
+        const rootDilated = dilate(rootMask, 1);
+
+        // 4. Connected components on seedDilated
+        const visited = new Uint8Array(n);
+        const queue = new Int32Array(n);
+        const rawSeeds = [];
+        const minSeedArea = Math.max(18, Math.round(n * 0.000045));
+        const maxSeedArea = Math.round(n * 0.015);
+
+        for (let y = ry0; y <= ry1; y++) {
+          for (let x = rx0; x <= rx1; x++) {
+            const start = y * w + x;
+            if (!seedDilated[start] || visited[start]) continue;
+            let head = 0, tail = 0;
+            queue[tail++] = start;
+            visited[start] = 1;
+            let sumX = 0, sumY = 0, count = 0;
+            let minX = x, maxX = x, minY = y, maxY = y;
+            const pixels = [];
+
+            while (head < tail) {
+              const cur = queue[head++];
+              const cx = cur % w;
+              const cy = (cur - cx) / w;
+              sumX += cx;
+              sumY += cy;
+              count++;
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+              pixels.push(cur);
+
+              if (cx > rx0 && seedDilated[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+              if (cx < rx1 && seedDilated[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+              if (cy > ry0 && seedDilated[cur - w] && !visited[cur - w]) { visited[cur - w] = 1; queue[tail++] = cur - w; }
+              if (cy < ry1 && seedDilated[cur + w] && !visited[cur + w]) { visited[cur + w] = 1; queue[tail++] = cur + w; }
+            }
+
+            if (count >= minSeedArea && count <= maxSeedArea) {
+              rawSeeds.push({
+                cx: sumX / count,
+                cy: sumY / count,
+                area: count,
+                radius: Math.max(6, Math.hypot(maxX - minX, maxY - minY) / 2),
+                pixels
+              });
+            }
+          }
+        }
+
+        // 5. Merge seed fragments that are very close together (part of the same grain)
+        const mergeDist = Math.max(14, Math.min(w, h) * 0.025);
+        const mergedSeeds = [];
+        const used = new Uint8Array(rawSeeds.length);
+        for (let i = 0; i < rawSeeds.length; i++) {
+          if (used[i]) continue;
+          const group = [rawSeeds[i]];
+          used[i] = 1;
+          let changed = true;
+          while (changed) {
+            changed = false;
+            for (let j = 0; j < rawSeeds.length; j++) {
+              if (used[j]) continue;
+              for (const g of group) {
+                if (Math.hypot(g.cx - rawSeeds[j].cx, g.cy - rawSeeds[j].cy) < mergeDist) {
+                  group.push(rawSeeds[j]);
+                  used[j] = 1;
+                  changed = true;
+                  break;
+                }
+              }
+            }
+          }
+          let totalArea = 0, sx = 0, sy = 0, maxR = 8;
+          const allPixels = [];
+          for (const g of group) {
+            totalArea += g.area;
+            sx += g.cx * g.area;
+            sy += g.cy * g.area;
+            if (g.radius > maxR) maxR = g.radius;
+            for (const p of g.pixels) allPixels.push(p);
+          }
+          mergedSeeds.push({
+            cx: sx / totalArea,
+            cy: sy / totalArea,
+            area: totalArea,
+            radius: maxR,
+            pixels: allPixels
+          });
+        }
+
+        // Keep only seeds that have nearby green shoot OR pale root tissue (filters stray brown flecks)
+        const validSeeds = mergedSeeds.filter(s => {
+          const rCheck = Math.round(s.radius + 14);
+          let greenNear = 0, rootNear = 0;
+          const x0 = Math.max(rx0, Math.round(s.cx - rCheck));
+          const x1 = Math.min(rx1, Math.round(s.cx + rCheck));
+          const y0 = Math.max(ry0, Math.round(s.cy - rCheck));
+          const y1 = Math.min(ry1, Math.round(s.cy + rCheck));
+          for (let y = y0; y <= y1; y++) {
+            const ro = y * w;
+            for (let x = x0; x <= x1; x++) {
+              if (shootDilated[ro + x]) greenNear++;
+              if (rootDilated[ro + x]) rootNear++;
+            }
+          }
+          return greenNear >= 12 || rootNear >= 20;
+        });
+
+        if (validSeeds.length === 0) {
+          showToast('No seedlings found. Try adjusting Detection Tuning or drawing a Scan Box.');
+          return;
+        }
+
+        // Sort seeds nicely: detect whether arranged in a horizontal row or vertical column
+        const xs = validSeeds.map(s => s.cx);
+        const ys = validSeeds.map(s => s.cy);
+        const spanX = Math.max(...xs) - Math.min(...xs);
+        const spanY = Math.max(...ys) - Math.min(...ys);
+        if (spanX >= spanY) {
+          validSeeds.sort((a, b) => a.cx - b.cx);
+        } else {
+          validSeeds.sort((a, b) => a.cy - b.cy);
+        }
+
+        // 6. Multi-source BFS for SHOOTS from all seeds simultaneously
+        const shootOwner = new Int16Array(n).fill(-1);
+        const shootDist = new Int32Array(n).fill(-1);
+        const shootParent = new Int32Array(n).fill(-1);
+        const q = new Int32Array(n);
+        let qHead = 0, qTail = 0;
+
+        // Seed starting collar for shoot BFS
+        validSeeds.forEach((s, si) => {
+          const collar = Math.round(s.radius + 7);
+          const x0 = Math.max(rx0, Math.round(s.cx - collar));
+          const x1 = Math.min(rx1, Math.round(s.cx + collar));
+          const y0 = Math.max(ry0, Math.round(s.cy - collar));
+          const y1 = Math.min(ry1, Math.round(s.cy + collar));
+          for (let y = y0; y <= y1; y++) {
+            const ro = y * w;
+            for (let x = x0; x <= x1; x++) {
+              const idx = ro + x;
+              if ((shootDilated[idx] || seedDilated[idx]) && shootOwner[idx] === -1) {
+                shootOwner[idx] = si;
+                shootDist[idx] = 0;
+                shootParent[idx] = -1;
+                q[qTail++] = idx;
+              }
+            }
+          }
+        });
+
+        const dirs8 = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1];
+        const maxShootSteps = Math.round(Math.max(w, h) * 0.85 * 10);
+        const bestShootTip = new Int32Array(validSeeds.length).fill(-1);
+        const bestShootDist = new Int32Array(validSeeds.length).fill(0);
+
+        while (qHead < qTail) {
+          const cur = q[qHead++];
+          const d = shootDist[cur];
+          const si = shootOwner[cur];
+          if (d > bestShootDist[si] && shootMask[cur]) {
+            bestShootDist[si] = d;
+            bestShootTip[si] = cur;
+          }
+          if (d >= maxShootSteps) continue;
+          const cx = cur % w;
+          const cy = (cur - cx) / w;
+          if (cx <= rx0 || cx >= rx1 || cy <= ry0 || cy >= ry1) continue;
+
+          for (let k = 0; k < 8; k++) {
+            const nb = cur + dirs8[k];
+            if (shootOwner[nb] !== -1) continue;
+            if (!shootDilated[nb]) continue;
+            shootOwner[nb] = si;
+            shootDist[nb] = d + (k < 4 ? 10 : 14);
+            shootParent[nb] = cur;
+            q[qTail++] = nb;
+          }
+        }
+
+        // Backtrack shoot paths and compute each seedling's shoot direction vector
+        const shootDirs = validSeeds.map(() => ({ dx: 0, dy: -1, hasShoot: false }));
+        const shootPaths = validSeeds.map((s, si) => {
+          const tip = bestShootTip[si];
+          if (tip === -1 || bestShootDist[si] < 40) return [];
+          const rawPts = [];
+          let cur = tip;
+          let guard = 0;
+          while (cur !== -1 && guard++ < n) {
+            const px = cur % w;
+            const py = (cur - px) / w;
+            rawPts.push({ x: px / ratio, y: py / ratio });
+            cur = shootParent[cur];
+          }
+          rawPts.reverse();
+          // Anchor start at seed center
+          const seedPt = { x: s.cx / ratio, y: s.cy / ratio };
+          const full = [seedPt, ...rawPts];
+          const simplified = simplifyPolyline(full, Math.max(4, state.imgW * 0.004));
+          const tipPt = simplified[simplified.length - 1];
+          const vx = tipPt.x - seedPt.x;
+          const vy = tipPt.y - seedPt.y;
+          const vlen = Math.hypot(vx, vy) || 1;
+          shootDirs[si] = { dx: vx / vlen, dy: vy / vlen, hasShoot: true };
+          return simplified;
+        });
+
+        // Estimate dominant shoot direction across all seedlings (helpful for seedlings with tiny shoots)
+        let avgDx = 0, avgDy = 0, shootCount = 0;
+        for (const sd of shootDirs) {
+          if (sd.hasShoot) { avgDx += sd.dx; avgDy += sd.dy; shootCount++; }
+        }
+        const domLen = Math.hypot(avgDx, avgDy) || 1;
+        const domShootDir = shootCount > 0 ? { dx: avgDx / domLen, dy: avgDy / domLen } : { dx: 0, dy: -1 };
+
+        // 7. Multi-source BFS for ROOTS from all seeds simultaneously
+        const rootOwner = new Int16Array(n).fill(-1);
+        const rootDist = new Int32Array(n).fill(-1);
+        const rootParent = new Int32Array(n).fill(-1);
+        qHead = 0; qTail = 0;
+
+        validSeeds.forEach((s, si) => {
+          const collar = Math.round(s.radius + 5);
+          const x0 = Math.max(rx0, Math.round(s.cx - collar));
+          const x1 = Math.min(rx1, Math.round(s.cx + collar));
+          const y0 = Math.max(ry0, Math.round(s.cy - collar));
+          const y1 = Math.min(ry1, Math.round(s.cy + collar));
+          for (let y = y0; y <= y1; y++) {
+            const ro = y * w;
+            for (let x = x0; x <= x1; x++) {
+              const idx = ro + x;
+              if ((rootDilated[idx] || seedDilated[idx]) && !shootDilated[idx] && rootOwner[idx] === -1) {
+                rootOwner[idx] = si;
+                rootDist[idx] = 0;
+                rootParent[idx] = -1;
+                q[qTail++] = idx;
+              }
+            }
+          }
+        });
+
+        const maxRootSteps = Math.round(Math.max(w, h) * 0.55 * 10);
+        const bestRootTip = new Int32Array(validSeeds.length).fill(-1);
+        const bestRootDist = new Int32Array(validSeeds.length).fill(0);
+
+        while (qHead < qTail) {
+          const cur = q[qHead++];
+          const d = rootDist[cur];
+          const si = rootOwner[cur];
+          const s = validSeeds[si];
+          const sDir = shootDirs[si].hasShoot ? shootDirs[si] : domShootDir;
+
+          const cx = cur % w;
+          const cy = (cur - cx) / w;
+
+          // Score root tips: avoid pixels extending far along the shoot axis
+          const relX = cx - s.cx;
+          const relY = cy - s.cy;
+          const projShoot = relX * sDir.dx + relY * sDir.dy;
+          if (d > bestRootDist[si] && rootMask[cur] && projShoot < s.radius * 1.1) {
+            bestRootDist[si] = d;
+            bestRootTip[si] = cur;
+          }
+
+          if (d >= maxRootSteps) continue;
+          if (cx <= rx0 || cx >= rx1 || cy <= ry0 || cy >= ry1) continue;
+
+          for (let k = 0; k < 8; k++) {
+            const nb = cur + dirs8[k];
+            if (rootOwner[nb] !== -1) continue;
+            if (!rootDilated[nb] || shootDilated[nb]) continue;
+            // Prevent root BFS from walking up the shoot side
+            const nx = nb % w;
+            const ny = (nb - nx) / w;
+            const nProj = (nx - s.cx) * sDir.dx + (ny - s.cy) * sDir.dy;
+            if (nProj > s.radius * 1.35) continue;
+
+            rootOwner[nb] = si;
+            rootDist[nb] = d + (k < 4 ? 10 : 14);
+            rootParent[nb] = cur;
+            q[qTail++] = nb;
+          }
+        }
+
+        // Backtrack root paths
+        const rootPaths = validSeeds.map((s, si) => {
+          const tip = bestRootTip[si];
+          if (tip === -1 || bestRootDist[si] < 35) return [];
+          const rawPts = [];
+          let cur = tip;
+          let guard = 0;
+          while (cur !== -1 && guard++ < n) {
+            const px = cur % w;
+            const py = (cur - px) / w;
+            rawPts.push({ x: px / ratio, y: py / ratio });
+            cur = rootParent[cur];
+          }
+          rawPts.reverse();
+          const seedPt = { x: s.cx / ratio, y: s.cy / ratio };
+          const full = [seedPt, ...rawPts];
+          return simplifyPolyline(full, Math.max(3, state.imgW * 0.0035));
+        });
+
+        // Commit detected seedlings
+        state.seedlings = validSeeds.map((s, si) => ({
+          id: state.nextId++,
+          seed: { x: s.cx / ratio, y: s.cy / ratio },
+          shoot: shootPaths[si],
+          root: rootPaths[si]
+        }));
+        state.selectedId = state.seedlings.length ? state.seedlings[0].id : null;
+        setMode('select');
+        updateUI();
+        showToast(`Detected ${state.seedlings.length} seedling${state.seedlings.length === 1 ? '' : 's'}`);
+      }
+
+      // ============================================================
+      // RENDERING
+      // ============================================================
+      function drawPolyline(pts, color, isSelected) {
+        if (!pts || pts.length < 2) return;
+        ctx.save();
+        ctx.beginPath();
+        const p0 = imageToScreen(pts[0].x, pts[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let i = 1; i < pts.length; i++) {
+          const pi = imageToScreen(pts[i].x, pts[i].y);
+          ctx.lineTo(pi.x, pi.y);
+        }
+        // Dark halo for contrast on bright/dark photos
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.lineWidth = isSelected ? 6 : 4.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isSelected ? 3.2 : 2.2;
+        ctx.stroke();
+
+        // Control vertices (skip index 0 since seed anchor draws it)
+        const r = isSelected ? 5.5 : 3.5;
+        for (let i = 1; i < pts.length; i++) {
+          const pi = imageToScreen(pts[i].x, pts[i].y);
+          ctx.beginPath();
+          ctx.arc(pi.x, pi.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = i === pts.length - 1 ? color : '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function render(targetCtx = ctx, isExport = false) {
+        const rect = container.getBoundingClientRect();
+        const cw = isExport ? state.imgW : rect.width;
+        const ch = isExport ? state.imgH : rect.height;
+
+        if (!isExport) {
+          targetCtx.clearRect(0, 0, cw, ch);
+        }
+
+        if (!state.img) return;
+
+        const mapPt = isExport ? (x, y) => ({ x, y }) : imageToScreen;
+
+        // Draw Image
+        if (isExport) {
+          targetCtx.drawImage(state.img, 0, 0, state.imgW, state.imgH);
+        } else {
+          targetCtx.drawImage(
+            state.img,
+            state.offsetX,
+            state.offsetY,
+            state.imgW * state.scale,
+            state.imgH * state.scale
+          );
+        }
+
+        // Draw ROI box if present (only on live canvas)
+        if (!isExport && (state.roi || state.roiDraft)) {
+          const r = state.roiDraft || state.roi;
+          const p0 = mapPt(r.x, r.y);
+          const p1 = mapPt(r.x + r.w, r.y + r.h);
+          targetCtx.save();
+          targetCtx.strokeStyle = '#f59e0b';
+          targetCtx.lineWidth = 2;
+          targetCtx.setLineDash([6, 4]);
+          targetCtx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+          targetCtx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+          targetCtx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+          targetCtx.restore();
+        }
+
+        // Draw Calibration Ruler Line
+        if (state.calPoints.length >= 1) {
+          targetCtx.save();
+          const c0 = mapPt(state.calPoints[0].x, state.calPoints[0].y);
+          const c1 = state.calPoints.length === 2
+            ? mapPt(state.calPoints[1].x, state.calPoints[1].y)
+            : (state.mode === 'calibrate' && state.pointerImg ? mapPt(state.pointerImg.x, state.pointerImg.y) : null);
+
+          if (c1) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(c0.x, c0.y);
+            targetCtx.lineTo(c1.x, c1.y);
+            targetCtx.strokeStyle = 'rgba(15,23,42,0.75)';
+            targetCtx.lineWidth = isExport ? 6 : 4.5;
+            targetCtx.stroke();
+            targetCtx.strokeStyle = '#fb7185';
+            targetCtx.lineWidth = isExport ? 3 : 2.2;
+            targetCtx.stroke();
+
+            // Label
+            const mx = (c0.x + c1.x) / 2;
+            const my = (c0.y + c1.y) / 2;
+            const label = `${state.knownLength} ${state.unit}`;
+            targetCtx.font = `700 ${isExport ? 20 : 11}px Inter, sans-serif`;
+            const tw = targetCtx.measureText(label).width;
+            targetCtx.fillStyle = 'rgba(15,23,42,0.85)';
+            targetCtx.fillRect(mx - tw / 2 - 5, my - (isExport ? 24 : 16), tw + 10, isExport ? 26 : 18);
+            targetCtx.fillStyle = '#fda4af';
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(label, mx, my - (isExport ? 11 : 7));
+          }
+
+          state.calPoints.forEach(pt => {
+            const sp = mapPt(pt.x, pt.y);
+            targetCtx.beginPath();
+            targetCtx.arc(sp.x, sp.y, isExport ? 7 : 5.5, 0, Math.PI * 2);
+            targetCtx.fillStyle = '#fb7185';
+            targetCtx.fill();
+            targetCtx.strokeStyle = '#ffffff';
+            targetCtx.lineWidth = 2;
+            targetCtx.stroke();
+          });
+          targetCtx.restore();
+        }
+
+        // Draw Seedlings
+        state.seedlings.forEach((s, idx) => {
+          const isSel = !isExport && s.id === state.selectedId;
+
+          if (isExport) {
+            // Export-scale polylines
+            const drawExp = (pts, col) => {
+              if (!pts || pts.length < 2) return;
+              targetCtx.save();
+              targetCtx.beginPath();
+              targetCtx.moveTo(pts[0].x, pts[0].y);
+              for (let i = 1; i < pts.length; i++) targetCtx.lineTo(pts[i].x, pts[i].y);
+              targetCtx.strokeStyle = 'rgba(15,23,42,0.8)';
+              targetCtx.lineWidth = Math.max(5, state.imgW * 0.005);
+              targetCtx.lineCap = 'round';
+              targetCtx.lineJoin = 'round';
+              targetCtx.stroke();
+              targetCtx.strokeStyle = col;
+              targetCtx.lineWidth = Math.max(3, state.imgW * 0.003);
+              targetCtx.stroke();
+              targetCtx.restore();
+            };
+            drawExp(s.shoot, '#34d399');
+            drawExp(s.root, '#38bdf8');
+          } else {
+            drawPolyline(s.shoot, '#34d399', isSel);
+            drawPolyline(s.root, '#38bdf8', isSel);
+          }
+
+          // Seed anchor badge
+          const sp = mapPt(s.seed.x, s.seed.y);
+          const badgeR = isExport ? Math.max(14, state.imgW * 0.012) : (isSel ? 11 : 9);
+          targetCtx.save();
+          targetCtx.beginPath();
+          targetCtx.arc(sp.x, sp.y, badgeR, 0, Math.PI * 2);
+          targetCtx.fillStyle = isSel ? '#f59e0b' : '#fbbf24';
+          targetCtx.fill();
+          targetCtx.lineWidth = isSel ? 2.5 : 1.8;
+          targetCtx.strokeStyle = isSel ? '#ffffff' : '#0f172a';
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = '#0f172a';
+          targetCtx.font = `700 ${isExport ? Math.round(badgeR * 1.1) : 10}px Inter, sans-serif`;
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(String(idx + 1), sp.x, sp.y + 0.5);
+          targetCtx.restore();
+        });
+
+        // Draw Manual Draft in progress
+        if (!isExport && state.manualDraft) {
+          if (state.manualDraft.shoot && state.manualDraft.shoot.length >= 1) {
+            const pts = [...state.manualDraft.shoot];
+            if (state.manualStage === 'shoot' && state.pointerImg) pts.push(state.pointerImg);
+            drawPolyline(pts, '#34d399', true);
+          }
+          if (state.manualDraft.root && state.manualDraft.root.length >= 1) {
+            const pts = [...state.manualDraft.root];
+            if (state.manualStage === 'root' && state.pointerImg) pts.push(state.pointerImg);
+            drawPolyline(pts, '#38bdf8', true);
+          }
+          if (state.manualDraft.seed) {
+            const sp = mapPt(state.manualDraft.seed.x, state.manualDraft.seed.y);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 8, 0, Math.PI * 2);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // ============================================================
+      // POINTER INTERACTIONS (Mouse + Touch)
+      // ============================================================
+      const activePointers = new Map();
+      let pinchState = null;
+
+      function hitTest(screenPt, isTouch = false) {
+        const hitR = isTouch ? 22 : 13;
+
+        // 1. Calibration endpoints
+        for (let i = 0; i < state.calPoints.length; i++) {
+          const sp = imageToScreen(state.calPoints[i].x, state.calPoints[i].y);
+          if (dist(screenPt, sp) <= hitR) {
+            return { type: 'cal', index: i };
+          }
+        }
+
+        // 2. Selected seedling nodes first (priority), then others
+        const ordered = [...state.seedlings].sort((a, b) => (b.id === state.selectedId ? 1 : 0) - (a.id === state.selectedId ? 1 : 0));
+
+        for (const s of ordered) {
+          // Shoot vertices (1..end)
+          for (let i = 1; i < s.shoot.length; i++) {
+            const sp = imageToScreen(s.shoot[i].x, s.shoot[i].y);
+            if (dist(screenPt, sp) <= hitR) {
+              return { type: 'shoot', seedlingId: s.id, index: i };
+            }
+          }
+          // Root vertices (1..end)
+          for (let i = 1; i < s.root.length; i++) {
+            const sp = imageToScreen(s.root[i].x, s.root[i].y);
+            if (dist(screenPt, sp) <= hitR) {
+              return { type: 'root', seedlingId: s.id, index: i };
+            }
+          }
+          // Seed anchor
+          const seedSp = imageToScreen(s.seed.x, s.seed.y);
+          if (dist(screenPt, seedSp) <= hitR + 2) {
+            return { type: 'seed', seedlingId: s.id };
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!state.img) return;
+        if (e.button === 2) return; // Right-click handled by contextmenu
+        canvas.setPointerCapture(e.pointerId);
+        const sPt = getCanvasPoint(e);
+        activePointers.set(e.pointerId, sPt);
+
+        // Two-finger pinch-to-zoom & pan on mobile/tablet
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          const pDist = Math.max(10, dist(pts[0], pts[1]));
+          pinchState = {
+            startDist: pDist,
+            startScale: state.scale,
+            midImg: screenToImage(midX, midY)
+          };
+          state.dragTarget = null;
+          state.roiDraft = null;
+          return;
+        }
+
+        const iPt = screenToImage(sPt.x, sPt.y);
+        state.pointerImg = iPt;
+
+        if (state.mode === 'pan') {
+          state.dragTarget = { type: 'pan', startX: sPt.x, startY: sPt.y, origOffsetX: state.offsetX, origOffsetY: state.offsetY };
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        if (state.mode === 'calibrate') {
+          state.calPoints.push(iPt);
+          if (state.calPoints.length === 2) {
+            setMode('select');
+            updateUI();
+            showToast(`Scale set: ${state.knownLength} ${state.unit}`);
+          } else {
+            modeBannerText.textContent = 'Ruler Calibration: Now tap or click Point 2 on your ruler.';
+            render();
+          }
+          return;
+        }
+
+        if (state.mode === 'roi') {
+          state.roiDraft = { x: iPt.x, y: iPt.y, w: 0, h: 0 };
+          state.dragTarget = { type: 'roi', startImgX: iPt.x, startImgY: iPt.y };
+          render();
+          return;
+        }
+
+        if (state.mode === 'addSeedling') {
+          if (state.manualStage === 'seed') {
+            state.manualDraft.seed = iPt;
+            state.manualDraft.shoot = [{ ...iPt }];
+            state.manualStage = 'shoot';
+            modeBannerText.textContent = 'Step 2/3: Click along the green SHOOT to its tip, then press Next (Root).';
+            modeBannerActions.innerHTML = '';
+            addBannerFinish('Next (Root)', advanceManualAdd);
+            addBannerCancel();
+          } else if (state.manualStage === 'shoot') {
+            state.manualDraft.shoot.push(iPt);
+          } else if (state.manualStage === 'root') {
+            state.manualDraft.root.push(iPt);
+          }
+          render();
+          return;
+        }
+
+        if (state.mode === 'redrawShoot') {
+          state.manualDraft.shoot.push(iPt);
+          render();
+          return;
+        }
+
+        if (state.mode === 'redrawRoot') {
+          state.manualDraft.root.push(iPt);
+          render();
+          return;
+        }
+
+        // Default 'select' mode
+        const hit = hitTest(sPt, e.pointerType === 'touch');
+        if (hit) {
+          if (hit.seedlingId) {
+            state.selectedId = hit.seedlingId;
+            updateSelectedBar();
+            highlightTableRow();
+          }
+          state.dragTarget = hit;
+          canvas.style.cursor = 'grabbing';
+          render();
+        } else {
+          // Allow dragging empty background to pan smoothly
+          state.dragTarget = { type: 'pan', startX: sPt.x, startY: sPt.y, origOffsetX: state.offsetX, origOffsetY: state.offsetY };
+          canvas.style.cursor = 'grabbing';
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!state.img) return;
+        const sPt = getCanvasPoint(e);
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, sPt);
+        }
+
+        // Active two-finger pinch-zoom + pan
+        if (activePointers.size === 2 && pinchState) {
+          const pts = Array.from(activePointers.values());
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          const curDist = Math.max(10, dist(pts[0], pts[1]));
+          const newScale = Math.max(0.1, Math.min(12, pinchState.startScale * (curDist / pinchState.startDist)));
+          state.scale = newScale;
+          state.offsetX = midX - pinchState.midImg.x * state.scale;
+          state.offsetY = midY - pinchState.midImg.y * state.scale;
+          updateZoomLabel();
+          render();
+          return;
+        }
+
+        const iPt = screenToImage(sPt.x, sPt.y);
+        state.pointerImg = iPt;
+
+        if (!state.dragTarget) {
+          if (state.mode === 'calibrate' || state.mode === 'addSeedling' || state.mode === 'redrawShoot' || state.mode === 'redrawRoot') {
+            render();
+          } else if (state.mode === 'select') {
+            canvas.style.cursor = hitTest(sPt) ? 'grab' : 'default';
+          }
+          return;
+        }
+
+        const dt = state.dragTarget;
+        if (dt.type === 'pan') {
+          state.offsetX = dt.origOffsetX + (sPt.x - dt.startX);
+          state.offsetY = dt.origOffsetY + (sPt.y - dt.startY);
+          render();
+        } else if (dt.type === 'roi') {
+          const x0 = Math.min(dt.startImgX, iPt.x);
+          const y0 = Math.min(dt.startImgY, iPt.y);
+          state.roiDraft = {
+            x: Math.max(0, x0),
+            y: Math.max(0, y0),
+            w: Math.min(state.imgW - Math.max(0, x0), Math.abs(iPt.x - dt.startImgX)),
+            h: Math.min(state.imgH - Math.max(0, y0), Math.abs(iPt.y - dt.startImgY))
+          };
+          render();
+        } else if (dt.type === 'cal') {
+          state.calPoints[dt.index] = iPt;
+          updateUI();
+        } else if (dt.type === 'seed') {
+          const s = state.seedlings.find(x => x.id === dt.seedlingId);
+          if (s) {
+            s.seed = iPt;
+            if (s.shoot.length) s.shoot[0] = { ...iPt };
+            if (s.root.length) s.root[0] = { ...iPt };
+            updateUI();
+          }
+        } else if (dt.type === 'shoot') {
+          const s = state.seedlings.find(x => x.id === dt.seedlingId);
+          if (s && s.shoot[dt.index]) {
+            s.shoot[dt.index] = iPt;
+            updateUI();
+          }
+        } else if (dt.type === 'root') {
+          const s = state.seedlings.find(x => x.id === dt.seedlingId);
+          if (s && s.root[dt.index]) {
+            s.root[dt.index] = iPt;
+            updateUI();
+          }
+        }
+      });
+
+      function releasePointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) pinchState = null;
+      }
+      canvas.addEventListener('pointercancel', releasePointer);
+
+      canvas.addEventListener('pointerup', (e) => {
+        releasePointer(e);
+        if (!state.dragTarget) return;
+        const dt = state.dragTarget;
+        state.dragTarget = null;
+        if (dt.type === 'roi' && state.roiDraft) {
+          if (state.roiDraft.w > 20 && state.roiDraft.h > 20) {
+            state.roi = state.roiDraft;
+            btnClearRoi.classList.remove('hidden');
+            showToast('Scan Box set. Click Auto-Detect to scan inside box.');
+          }
+          state.roiDraft = null;
+          setMode('select');
+        }
+        canvas.style.cursor = state.mode === 'pan' ? 'grab' : (state.mode === 'select' ? 'default' : 'crosshair');
+        render();
+      });
+
+      // Double-click on a polyline segment to insert a bend vertex
+      canvas.addEventListener('dblclick', (e) => {
+        if (!state.img || state.mode !== 'select') return;
+        const sPt = getCanvasPoint(e);
+        const iPt = screenToImage(sPt.x, sPt.y);
+        const tol = 10;
+
+        for (const s of state.seedlings) {
+          for (const part of ['shoot', 'root']) {
+            const pts = s[part];
+            for (let i = 0; i < pts.length - 1; i++) {
+              const a = imageToScreen(pts[i].x, pts[i].y);
+              const b = imageToScreen(pts[i + 1].x, pts[i + 1].y);
+              if (pointToSegmentDist(sPt, a, b) <= tol) {
+                pts.splice(i + 1, 0, iPt);
+                state.selectedId = s.id;
+                updateUI();
+                showToast('Bend point added — drag to adjust');
+                return;
+              }
+            }
+          }
+        }
+      });
+
+      // Right-click a vertex to remove it
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!state.img || state.mode !== 'select') return;
+        const sPt = getCanvasPoint(e);
+        const hit = hitTest(sPt);
+        if (hit && (hit.type === 'shoot' || hit.type === 'root')) {
+          const s = state.seedlings.find(x => x.id === hit.seedlingId);
+          if (s && s[hit.type].length > 2) {
+            s[hit.type].splice(hit.index, 1);
+            updateUI();
+            showToast('Vertex removed');
+          }
+        }
+      });
+
+      // Wheel zoom
+      canvas.addEventListener('wheel', (e) => {
+        if (!state.img) return;
+        e.preventDefault();
+        const sPt = getCanvasPoint(e);
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        zoomAt(factor, sPt.x, sPt.y);
+      }, { passive: false });
+
+      // ============================================================
+      // TABLE, KPI & CLIPBOARD EXPORT
+      // ============================================================
+      function updateSelectedBar() {
+        const idx = state.seedlings.findIndex(x => x.id === state.selectedId);
+        if (idx === -1) {
+          selectedOverlayBar.classList.add('hidden');
+        } else {
+          selectedOverlayBar.classList.remove('hidden');
+          selectedLabel.textContent = `Seedling #${idx + 1}`;
+        }
+      }
+
+      function highlightTableRow() {
+        const rows = tableBody.querySelectorAll('tr[data-id]');
+        rows.forEach(tr => {
+          const isSel = Number(tr.dataset.id) === state.selectedId;
+          tr.classList.toggle('bg-amber-50/80', isSel);
+        });
+      }
+
+      function updateUI() { updateUICore(); afterUI(); }
+      function updateUICore() {
+        const ppu = getPxPerUnit();
+        const unit = ppu ? state.unit : 'px';
+
+        document.querySelectorAll('.unit-label').forEach(el => { el.textContent = unit; });
+
+        if (ppu) {
+          scaleStatusBadge.textContent = `Calibrated (${ppu.toFixed(1)} px/${state.unit})`;
+          scaleStatusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+        } else {
+          scaleStatusBadge.textContent = 'Uncalibrated (px)';
+          scaleStatusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200';
+        }
+
+        seedlingCountBadge.textContent = `${state.seedlings.length} seedling${state.seedlings.length === 1 ? '' : 's'}`;
+
+        const shoots = [];
+        const roots = [];
+        const totals = [];
+
+        tableBody.innerHTML = '';
+        if (state.seedlings.length === 0) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td colspan="5" class="py-10 text-center text-slate-400 text-xs">No seedlings measured yet. Click <strong>2. Auto-Detect</strong> or <strong>Add Manual</strong>.</td>`;
+          tableBody.appendChild(tr);
+        } else {
+          state.seedlings.forEach((s, idx) => {
+            const shootPx = polylineLengthPx(s.shoot);
+            const rootPx = polylineLengthPx(s.root);
+            const totalPx = shootPx + rootPx;
+
+            const sVal = rawLength(shootPx);
+            const rVal = rawLength(rootPx);
+            const tVal = rawLength(totalPx);
+            shoots.push(sVal);
+            roots.push(rVal);
+            totals.push(tVal);
+
+            const tr = document.createElement('tr');
+            tr.dataset.id = String(s.id);
+            tr.className = `cursor-pointer hover:bg-slate-50 transition ${s.id === state.selectedId ? 'bg-amber-50/80' : ''}`;
+            tr.innerHTML = `
+              <td class="py-2 px-2.5 font-bold text-slate-700">${idx + 1}</td>
+              <td class="py-2 px-2.5 font-mono font-medium text-emerald-700">${formatLength(shootPx)}</td>
+              <td class="py-2 px-2.5 font-mono font-medium text-sky-700">${formatLength(rootPx)}</td>
+              <td class="py-2 px-2.5 font-mono font-semibold text-slate-800">${formatLength(totalPx)}</td>
+              <td class="py-2 px-2 text-right">
+                <button type="button" data-del="${s.id}" class="text-slate-400 hover:text-rose-600 p-1 rounded" title="Delete seedling">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </td>
+            `;
+            tr.addEventListener('click', (ev) => {
+              if (ev.target.closest('button[data-del]')) return;
+              state.selectedId = s.id;
+              updateSelectedBar();
+              highlightTableRow();
+              render();
+            });
+            tr.querySelector('button[data-del]').addEventListener('click', () => {
+              state.seedlings = state.seedlings.filter(x => x.id !== s.id);
+              if (state.selectedId === s.id) state.selectedId = state.seedlings[0]?.id ?? null;
+              updateUI();
+            });
+            tableBody.appendChild(tr);
+          });
+        }
+
+        // Update KPI summary cards
+        const dec = !ppu ? 0 : (state.unit === 'cm' ? 2 : 1);
+        const sStat = calcStats(shoots);
+        const rStat = calcStats(roots);
+        const tStat = calcStats(totals);
+
+        kpiMeanShoot.textContent = sStat.mean !== null ? `${sStat.mean.toFixed(dec)} ${unit}` : '—';
+        kpiSdShoot.textContent = sStat.sd !== null ? `SD: ±${sStat.sd.toFixed(dec)}` : 'SD: —';
+        kpiMeanRoot.textContent = rStat.mean !== null ? `${rStat.mean.toFixed(dec)} ${unit}` : '—';
+        kpiSdRoot.textContent = rStat.sd !== null ? `SD: ±${rStat.sd.toFixed(dec)}` : 'SD: —';
+        kpiMeanTotal.textContent = tStat.mean !== null ? `${tStat.mean.toFixed(dec)} ${unit}` : '—';
+        kpiSdTotal.textContent = tStat.sd !== null ? `SD: ±${tStat.sd.toFixed(dec)}` : 'SD: —';
+
+        updateSelectedBar();
+        render();
+      }
+
+      function buildTableText(sep, includeHeaders) {
+        const ppu = getPxPerUnit();
+        const unit = ppu ? state.unit : 'px';
+        const sample = (sampleNameInput.value || 'Sample').trim();
+        const lines = [];
+        if (includeHeaders) {
+          lines.push(['Sample', 'Seedling_No', `Shoot_${unit}`, `Root_${unit}`, `Total_${unit}`].join(sep));
+        }
+        state.seedlings.forEach((s, idx) => {
+          const sp = polylineLengthPx(s.shoot);
+          const rp = polylineLengthPx(s.root);
+          const tp = sp + rp;
+          if (includeHeaders) {
+            lines.push([sample, idx + 1, formatLength(sp), formatLength(rp), formatLength(tp)].join(sep));
+          } else {
+            lines.push([formatLength(sp), formatLength(rp)].join(sep));
+          }
+        });
+        return lines.join('\n');
+      }
+
+      async function copyTextToClipboard(text, successMsg) {
+        if (!state.seedlings.length) {
+          showToast('No measurements to copy');
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast(successMsg);
+            return;
+          }
+        } catch (_) {
+          // fallback below
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (_) {
+          showToast('Copy failed — try CSV export');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // ============================================================
+      // IMAGE LOADING & ROTATION
+      // ============================================================
+      function loadImageObject(imgObj, defaultName) {
+        state.img = imgObj;
+        state.imgW = imgObj.naturalWidth || imgObj.width;
+        state.imgH = imgObj.naturalHeight || imgObj.height;
+        state.calPoints = [];
+        state.roi = null;
+        state.seedlings = [];
+        state.selectedId = null;
+        btnClearRoi.classList.add('hidden');
+        if (defaultName) sampleNameInput.value = defaultName;
+        fitImageToCanvas();
+        updateUI();
+        onImageLoaded();
+      }
+
+      function rotateImage90() {
+        if (!state.img) return;
+        const off = document.createElement('canvas');
+        off.width = state.imgH;
+        off.height = state.imgW;
+        const octx = off.getContext('2d');
+        octx.translate(off.width / 2, off.height / 2);
+        octx.rotate(Math.PI / 2);
+        octx.drawImage(state.img, -state.imgW / 2, -state.imgH / 2);
+
+        const rotated = new Image();
+        rotated.onload = () => {
+          loadImageObject(rotated);
+          showToast('Rotated 90° clockwise');
+        };
+        rotated.src = off.toDataURL('image/jpeg', 0.94);
+      }
+
+      // ============================================================
+      // BUILT-IN REALISTIC DEMO TRAY GENERATOR (ZERO EXTERNAL ASSETS)
+      // ============================================================
+      function loadDemoTray() {
+        const w = 1200, h = 800;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const c = off.getContext('2d');
+
+        // Matte dark tray background with subtle realistic texture
+        const grad = c.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#1f2329');
+        grad.addColorStop(0.5, '#171a1f');
+        grad.addColorStop(1, '#121418');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        // Soft glare patch on top-left to demonstrate glare resistance
+        const glare = c.createRadialGradient(130, 140, 10, 130, 140, 210);
+        glare.addColorStop(0, 'rgba(255,255,255,0.22)');
+        glare.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = glare;
+        c.fillRect(0, 0, 400, 380);
+
+        // Crisp 100mm ruler on the right (100mm = 420px => 4.2 px/mm)
+        const rx = 1040, ry = 140, rLen = 420;
+        c.fillStyle = 'rgba(235, 240, 246, 0.88)';
+        c.fillRect(rx, ry - 30, 88, rLen + 60);
+        c.strokeStyle = '#334155';
+        c.lineWidth = 1.5;
+        for (let mm = 0; mm <= 100; mm++) {
+          const y = ry + mm * (rLen / 100);
+          const tickW = mm % 10 === 0 ? 28 : (mm % 5 === 0 ? 18 : 10);
+          c.beginPath();
+          c.moveTo(rx, y);
+          c.lineTo(rx + tickW, y);
+          c.stroke();
+          if (mm % 20 === 0) {
+            c.fillStyle = '#1e293b';
+            c.font = '600 14px Inter, sans-serif';
+            c.fillText(`${mm}`, rx + 34, y + 5);
+          }
+        }
+        c.fillStyle = '#475569';
+        c.font = '600 12px Inter, sans-serif';
+        c.fillText('mm', rx + 34, ry - 10);
+
+        // Draw 7 realistic rice seedlings (shoots UP, roots DOWN)
+        const specs = [
+          { x: 165, y: 590, shootH: 235, curve: 32, rootL: 92, rootCurve: -26 },
+          { x: 295, y: 585, shootH: 185, curve: -22, rootL: 78, rootCurve: 18 },
+          { x: 425, y: 595, shootH: 270, curve: 18, rootL: 112, rootCurve: -14 },
+          { x: 555, y: 590, shootH: 215, curve: -28, rootL: 68, rootCurve: 22 },
+          { x: 685, y: 588, shootH: 255, curve: 12, rootL: 104, rootCurve: -20 },
+          { x: 810, y: 595, shootH: 135, curve: 26, rootL: 54, rootCurve: 15 },
+          { x: 925, y: 592, shootH: 165, curve: -18, rootL: 64, rootCurve: -12 }
+        ];
+
+        specs.forEach((sp) => {
+          // Primary root + lateral rootlets (pale cream/white)
+          c.strokeStyle = '#e7e5d8';
+          c.lineWidth = 4.2;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(sp.x, sp.y + 8);
+          c.quadraticCurveTo(sp.x + sp.rootCurve * 0.6, sp.y + sp.rootL * 0.55, sp.x + sp.rootCurve, sp.y + sp.rootL);
+          c.stroke();
+
+          // Secondary short rootlets
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.moveTo(sp.x - 4, sp.y + 6);
+          c.quadraticCurveTo(sp.x - 18, sp.y + 28, sp.x - 24, sp.y + 42);
+          c.moveTo(sp.x + 5, sp.y + 6);
+          c.quadraticCurveTo(sp.x + 19, sp.y + 24, sp.x + 26, sp.y + 36);
+          c.stroke();
+
+          // Curved green shoot
+          const sg = c.createLinearGradient(sp.x, sp.y, sp.x + sp.curve, sp.y - sp.shootH);
+          sg.addColorStop(0, '#dce8a2');
+          sg.addColorStop(0.35, '#9ed156');
+          sg.addColorStop(1, '#5fa832');
+          c.strokeStyle = sg;
+          c.lineWidth = 7;
+          c.beginPath();
+          c.moveTo(sp.x, sp.y - 4);
+          c.quadraticCurveTo(sp.x + sp.curve * 0.3, sp.y - sp.shootH * 0.55, sp.x + sp.curve, sp.y - sp.shootH);
+          c.stroke();
+
+          // Side leaf blade
+          c.lineWidth = 4.5;
+          c.beginPath();
+          c.moveTo(sp.x + sp.curve * 0.25, sp.y - sp.shootH * 0.45);
+          c.quadraticCurveTo(sp.x + sp.curve + 24, sp.y - sp.shootH * 0.72, sp.x + sp.curve + 34, sp.y - sp.shootH * 0.82);
+          c.stroke();
+
+          // Golden-brown rice seed hull
+          c.save();
+          c.translate(sp.x, sp.y);
+          c.rotate(0.28);
+          const hullG = c.createRadialGradient(-4, -3, 2, 0, 0, 20);
+          hullG.addColorStop(0, '#f0be67');
+          hullG.addColorStop(1, '#b57b28');
+          c.fillStyle = hullG;
+          c.beginPath();
+          c.ellipse(0, 0, 17, 9.5, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        });
+
+        const demoImg = new Image();
+        demoImg.onload = () => {
+          loadImageObject(demoImg, 'Demo_Rice_Assay');
+          // Pre-set ruler calibration for the demo tray (0 mm to 100 mm)
+          state.calPoints = [{ x: rx, y: ry }, { x: rx, y: ry + rLen }];
+          state.knownLength = 100;
+          knownLengthInput.value = '100';
+          state.unit = 'mm';
+          unitSelect.value = 'mm';
+          runAutoDetect();
+        };
+        demoImg.src = off.toDataURL('image/png');
+      }
+
+      // ============================================================
+      // EVENT BINDINGS
+      // ============================================================
+      fileInput.addEventListener('change', (e) => {
+        if (queueFiles(e.target.files)) { fileInput.value = ''; return; }
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const baseName = file.name.replace(/\.[^.]+$/, '');
+            loadImageObject(img, baseName);
+            showToast('Photo loaded — set ruler scale, then click Auto-Detect');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        fileInput.value = '';
+      });
+
+      // Drag-and-drop photo onto canvas
+      container.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        container.classList.add('ring-2', 'ring-emerald-500');
+      });
+      container.addEventListener('dragleave', () => {
+        container.classList.remove('ring-2', 'ring-emerald-500');
+      });
+      container.addEventListener('drop', (e) => {
+        e.preventDefault();
+        container.classList.remove('ring-2', 'ring-emerald-500');
+        if (queueFiles(e.dataTransfer.files)) return;
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const baseName = file.name.replace(/\.[^.]+$/, '');
+            loadImageObject(img, baseName);
+            showToast('Photo loaded — set ruler scale, then click Auto-Detect');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      btnLoadDemo.addEventListener('click', loadDemoTray);
+      btnAutoDetect.addEventListener('click', runAutoDetect);
+      btnRotate.addEventListener('click', rotateImage90);
+      btnZoomIn.addEventListener('click', () => zoomAt(1.25));
+      btnZoomOut.addEventListener('click', () => zoomAt(0.8));
+      btnZoomFit.addEventListener('click', fitImageToCanvas);
+      btnFloatZoomIn.addEventListener('click', () => zoomAt(1.25));
+      btnFloatZoomOut.addEventListener('click', () => zoomAt(0.8));
+      btnFloatFit.addEventListener('click', fitImageToCanvas);
+      zoomSlider.addEventListener('input', () => {
+        setZoomScale(Number(zoomSlider.value) / 100);
+      });
+      btnFullscreen.addEventListener('click', () => {
+        const isFs = container.classList.toggle('canvas-fullscreen');
+        document.body.style.overflow = isFs ? 'hidden' : '';
+        setTimeout(() => {
+          resizeCanvas();
+          fitImageToCanvas();
+        }, 40);
+      });
+
+      modeButtons.select.addEventListener('click', () => setMode('select'));
+      modeButtons.calibrate.addEventListener('click', () => setMode('calibrate'));
+      modeButtons.roi.addEventListener('click', () => setMode('roi'));
+      modeButtons.addSeedling.addEventListener('click', () => setMode('addSeedling'));
+      modeButtons.pan.addEventListener('click', () => setMode('pan'));
+
+      knownLengthInput.addEventListener('input', () => {
+        const v = parseFloat(knownLengthInput.value);
+        if (v > 0) {
+          state.knownLength = v;
+          updateUI();
+        }
+      });
+
+      unitSelect.addEventListener('change', () => {
+        state.unit = unitSelect.value;
+        updateUI();
+      });
+
+      btnToggleSettings.addEventListener('click', () => {
+        settingsPanel.classList.toggle('hidden');
+      });
+
+      btnClearRoi.addEventListener('click', () => {
+        state.roi = null;
+        btnClearRoi.classList.add('hidden');
+        render();
+        showToast('Scan Box cleared');
+      });
+
+      sliderSeedSens.addEventListener('input', () => {
+        state.seedSens = Number(sliderSeedSens.value);
+        valSeedSens.textContent = String(state.seedSens);
+      });
+      sliderRootSens.addEventListener('input', () => {
+        state.rootSens = Number(sliderRootSens.value);
+        valRootSens.textContent = String(state.rootSens);
+      });
+      sliderShootSens.addEventListener('input', () => {
+        state.shootSens = Number(sliderShootSens.value);
+        valShootSens.textContent = String(state.shootSens);
+      });
+
+      btnRedrawShoot.addEventListener('click', () => setMode('redrawShoot'));
+      btnRedrawRoot.addEventListener('click', () => setMode('redrawRoot'));
+      btnClearRoot.addEventListener('click', () => {
+        const s = state.seedlings.find(x => x.id === state.selectedId);
+        if (s) {
+          s.root = [];
+          updateUI();
+          showToast('Root cleared (set to 0)');
+        }
+      });
+      btnDeleteSelected.addEventListener('click', () => {
+        if (!state.selectedId) return;
+        state.seedlings = state.seedlings.filter(x => x.id !== state.selectedId);
+        state.selectedId = state.seedlings[0]?.id ?? null;
+        updateUI();
+        showToast('Seedling deleted');
+      });
+
+      btnCopyTable.addEventListener('click', () => {
+        copyTextToClipboard(buildTableText('\t', true), 'Copied table — paste into Excel or Google Sheets');
+      });
+      btnCopyNumbers.addEventListener('click', () => {
+        copyTextToClipboard(buildTableText('\t', false), 'Copied shoot & root values');
+      });
+
+      btnExportCsv.addEventListener('click', () => {
+        if (!state.seedlings.length) {
+          showToast('No measurements to export');
+          return;
+        }
+        const csv = buildTableText(',', true);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(sampleNameInput.value || 'seedlings').replace(/[^\w-]+/g, '_')}_measurements.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV downloaded');
+      });
+
+      btnExportImg.addEventListener('click', () => {
+        if (!state.img) return;
+        const off = document.createElement('canvas');
+        off.width = state.imgW;
+        off.height = state.imgH;
+        const octx = off.getContext('2d');
+        render(octx, true);
+        const url = off.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(sampleNameInput.value || 'seedlings').replace(/[^\w-]+/g, '_')}_annotated.png`;
+        a.click();
+        showToast('Annotated PNG downloaded');
+      });
+
+      btnClearAll.addEventListener('click', () => {
+        if (!state.seedlings.length) return;
+        confirmModal.classList.remove('hidden');
+      });
+      btnCancelClear.addEventListener('click', () => confirmModal.classList.add('hidden'));
+      btnConfirmClear.addEventListener('click', () => {
+        state.seedlings = [];
+        state.selectedId = null;
+        confirmModal.classList.add('hidden');
+        updateUI();
+        showToast('All seedlings cleared');
+      });
+
+      btnHelp.addEventListener('click', () => helpModal.classList.remove('hidden'));
+      btnCloseHelp.addEventListener('click', () => helpModal.classList.add('hidden'));
+      btnCloseHelpOk.addEventListener('click', () => helpModal.classList.add('hidden'));
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+      });
+
+
+      // ============================================================
+      // v2 EXTENSIONS: multi-image batch, undo/redo, autosave, projects,
+      // JSON/Excel export, table search/sort, dark mode, shortcuts
+      // ============================================================
+      const btnCls = btnExportCsv.className;
+      const hdrCls = btnLoadDemo.className;
+      const mk = (txt, title, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.title = title; b.className = cls || btnCls; b.addEventListener('click', fn); return b; };
+      const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+      const safeName = () => (sampleNameInput.value || 'seedlings').replace(/[^\w-]+/g, '_');
+      const measureRows = (sample) => state.seedlings.map((s, i) => {
+        const sp = polylineLengthPx(s.shoot), rp = polylineLengthPx(s.root);
+        return { Sample: sample || sampleNameInput.value || 'Sample', ID: i + 1, Shoot: +formatLength(sp), Root: +formatLength(rp), Total: +formatLength(sp + rp), Unit: getPxPerUnit() ? state.unit : 'px' };
+      });
+      const rowsToCsv = (rows) => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(','))].join('\n') : '';
+
+      // ---- Undo / redo (snapshot history) + per-image autosave ----
+      const snap = () => JSON.stringify({ s: state.seedlings, n: state.nextId, c: state.calPoints, r: state.roi, k: state.knownLength, u: state.unit });
+      let hist = [], hi = -1, hTimer = null, curKey = null;
+      function save() { if (curKey) try { localStorage.setItem(curKey, snap()); } catch (e) {} }
+      function pushHistory() { hTimer = null; const s = snap(); if (s !== hist[hi]) { hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 100) hist.shift(); hi = hist.length - 1; save(); } }
+      function applySnap(str) { const o = JSON.parse(str); Object.assign(state, { seedlings: o.s, nextId: o.n, calPoints: o.c, roi: o.r, knownLength: o.k, unit: o.u, selectedId: null }); knownLengthInput.value = o.k; unitSelect.value = o.u; updateUI(); render(); }
+      function flush() { if (hTimer) { clearTimeout(hTimer); pushHistory(); } }
+      function undo() { flush(); if (hi > 0) { hi--; applySnap(hist[hi]); } }
+      function redo() { flush(); if (hi < hist.length - 1) { hi++; applySnap(hist[hi]); } }
+      function onImageLoaded() {
+        curKey = `seedlingscan:${sampleNameInput.value}:${state.imgW}x${state.imgH}`;
+        const sv = localStorage.getItem(curKey);
+        if (sv) { try { applySnap(sv); showToast('Restored your auto-saved edits'); } catch (e) {} }
+        hist = [snap()]; hi = 0;
+      }
+
+      // ---- Table search + sort ----
+      let tq = '', sortCol = -1, sortDir = 1;
+      function applyTableView() {
+        const rows = [...tableBody.querySelectorAll('tr[data-id]')];
+        if (sortCol >= 0) rows.sort((a, b) => sortDir * (parseFloat(a.children[sortCol].textContent) - parseFloat(b.children[sortCol].textContent))).forEach(r => tableBody.appendChild(r));
+        rows.forEach(r => { r.style.display = !tq || r.textContent.toLowerCase().includes(tq) ? '' : 'none'; });
+      }
+      function afterUI() { clearTimeout(hTimer); hTimer = setTimeout(pushHistory, 400); applyTableView(); }
+      tableBody.closest('table').querySelectorAll('thead th').forEach((th, i) => {
+        if (i > 3) return;
+        th.style.cursor = 'pointer'; th.title = 'Click to sort';
+        th.addEventListener('click', () => { sortDir = sortCol === i ? -sortDir : 1; sortCol = i; applyTableView(); });
+      });
+      const search = document.createElement('input');
+      search.type = 'search'; search.placeholder = 'Search seedlings…'; search.className = 'w-full px-3 py-2 text-xs border-b border-slate-200 outline-none bg-transparent';
+      search.addEventListener('input', () => { tq = search.value.trim().toLowerCase(); applyTableView(); });
+      tableBody.closest('table').parentElement.before(search);
+
+      // ---- Multi-image queue + batch ----
+      let files = [], fi = -1;
+      const navLabel = document.createElement('span'); navLabel.className = 'text-[11px] text-slate-500 min-w-[2.5rem] text-center';
+      function openFile(i) {
+        flush(); fi = i;
+        const f = files[i];
+        return new Promise(res => {
+          const r = new FileReader();
+          r.onload = ev => { const im = new Image(); im.onload = () => { loadImageObject(im, f.name.replace(/\.[^.]+$/, '')); navLabel.textContent = files.length > 1 ? `${i + 1}/${files.length}` : ''; res(); }; im.src = ev.target.result; };
+          r.readAsDataURL(f);
+        });
+      }
+      function queueFiles(list) {
+        files = [...list].filter(f => /\.(jpe?g|png)$/i.test(f.name) || /^image\/(jpeg|png)$/.test(f.type));
+        if (!files.length) { showToast('Please choose JPG or PNG images'); return true; }
+        openFile(0).then(() => showToast(files.length > 1 ? `${files.length} images queued — use ◀ ▶ or Batch` : 'Photo loaded — set ruler scale, then Auto-Detect'));
+        return true;
+      }
+      const step = d => { if (files.length > 1) openFile((fi + d + files.length) % files.length); };
+      async function batchAll() {
+        if (files.length < 1) return showToast('Upload one or more images first');
+        const cal = state.calPoints.slice(), kl = state.knownLength, un = state.unit, all = [];
+        for (let i = 0; i < files.length; i++) {
+          await openFile(i);
+          if (cal.length === 2 && state.calPoints.length < 2) { state.calPoints = cal.slice(); state.knownLength = kl; state.unit = un; }
+          if (!state.seedlings.length) btnAutoDetect.click();
+          updateUI(); pushHistory();
+          all.push(...measureRows(files[i].name.replace(/\.[^.]+$/, '')));
+        }
+        dl(new Blob([rowsToCsv(all)], { type: 'text/csv' }), 'seedlingscan_batch.csv');
+        showToast(`Batch done: ${all.length} seedlings from ${files.length} images`);
+      }
+
+      // ---- Exports + projects ----
+      const needRows = () => { if (!state.seedlings.length) { showToast('No measurements to export'); return false; } return true; };
+      const jsonBtn = mk('JSON', 'Export JSON', () => needRows() && dl(new Blob([JSON.stringify({ unit: getPxPerUnit() ? state.unit : 'px', seedlings: measureRows() }, null, 2)], { type: 'application/json' }), safeName() + '.json'));
+      const xlsBtn = mk('Excel', 'Export .xlsx', async () => {
+        if (!needRows()) return;
+        if (!window.XLSX) await new Promise(res => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = res; document.head.appendChild(s); });
+        if (!window.XLSX) return showToast('Excel export needs an internet connection');
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(measureRows()), 'Measurements'); XLSX.writeFile(wb, safeName() + '.xlsx');
+      });
+      const saveBtn = mk('Save project', 'Save project file (.json)', () => {
+        const im = state.img && state.img.src && state.img.src.startsWith('data:') ? state.img.src : null;
+        dl(new Blob([JSON.stringify({ app: 'SeedlingScan', v: 2, name: sampleNameInput.value, image: im, state: JSON.parse(snap()) })], { type: 'application/json' }), safeName() + '.seedlingscan.json');
+      });
+      const projIn = document.createElement('input'); projIn.type = 'file'; projIn.accept = '.json'; projIn.className = 'hidden';
+      projIn.addEventListener('change', async () => {
+        try {
+          const o = JSON.parse(await projIn.files[0].text());
+          if (o.image) await new Promise(res => { const im = new Image(); im.onload = () => { loadImageObject(im, o.name); res(); }; im.src = o.image; });
+          applySnap(JSON.stringify(o.state)); hist = [snap()]; hi = 0; showToast('Project loaded');
+        } catch (e) { showToast('Could not read project file'); }
+        projIn.value = '';
+      });
+      const loadBtn = mk('Load project', 'Load project file', () => projIn.click());
+      const batchBtn = mk('Batch all', 'Auto-detect every queued image and export one combined CSV', batchAll);
+      btnExportCsv.after(jsonBtn, xlsBtn, saveBtn, loadBtn, batchBtn, projIn);
+
+      // ---- Header controls + dark mode ----
+      const hb = (t, ti, fn) => mk(t, ti, fn, hdrCls.replace(/px-\S+/, 'px-2.5'));
+      const darkBtn = hb('☾', 'Toggle dark mode (T)', () => { const on = document.documentElement.classList.toggle('dark'); try { localStorage.setItem('seedlingscan:dark', on ? '1' : '0'); } catch (e) {} });
+      if (localStorage.getItem('seedlingscan:dark') === '1') document.documentElement.classList.add('dark');
+      btnHelp.before(hb('↶', 'Undo (Ctrl+Z)', undo), hb('↷', 'Redo (Ctrl+Y)', redo), hb('◀', 'Previous image ([)', () => step(-1)), navLabel, hb('▶', 'Next image (])', () => step(1)), darkBtn);
+
+      // ---- Keyboard shortcuts ----
+      document.addEventListener('keydown', e => {
+        if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+        const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+        if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+        else if (mod && k === 'y') { e.preventDefault(); redo(); }
+        else if (mod) return;
+        else if (k === 'v') modeButtons.select.click();
+        else if (k === 'c') modeButtons.calibrate.click();
+        else if (k === 'a') modeButtons.addSeedling.click();
+        else if (k === 'h') modeButtons.pan.click();
+        else if (k === 'd') btnAutoDetect.click();
+        else if (k === 't') darkBtn.click();
+        else if (k === 'delete' || k === 'backspace') btnDeleteSelected.click();
+        else if (k === '[') step(-1);
+        else if (k === ']') step(1);
+        else if (k === '+' || k === '=') btnZoomIn.click();
+        else if (k === '-') btnZoomOut.click();
+        else if (k === '0') btnZoomFit.click();
+      });
+
+      // ============================================================
+      // INIT
+      // ============================================================
+      resizeCanvas();
+      loadDemoTray();
+    })();
+  </script>
+</body>
+</html>
