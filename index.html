@@ -190,11 +190,16 @@ input[type=checkbox]:checked:before{transform:translateX(14px)}
 .toolbar{border-bottom:1px solid var(--line)}
 .toolbar .plain{height:35px;padding:0 11px;gap:7px}
 .toolbar .active .select{fill:currentColor;fill-opacity:.12}
+#toolbarAutoDetect{color:var(--green);background:var(--tint)}
+#toolbarAutoDetect:hover:not(:disabled){background:var(--accent);color:#fff}
+@media(max-width:1180px){#toolbarCalibrate span,#toolbarAutoDetect span{display:none}}
+@media(max-width:980px){#toolbarCalibrate span,#toolbarAutoDetect span{display:initial}}
+@media(max-width:540px){.toolbar #modeSelect span,.toolbar #modeAddSeedling span,#toolbarCalibrate span{display:none}}
+@media(max-width:380px){#toolbarAutoDetect span{display:none}}
 #canvasContainer{position:relative;flex:1;min-height:0;isolation:isolate;background:radial-gradient(var(--grid) .85px,transparent 1px) center/18px 18px,var(--stage);overflow:hidden}
 #mainCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #emptyCanvasPrompt,#dropHint{position:absolute;inset:18px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:1.5px dashed var(--dash);border-radius:12px;padding:10px;container-type:size}
 #emptyCanvasPrompt{background:radial-gradient(ellipse at center,var(--stage) 5%,transparent 85%)}
-#plant{width:min(335px,86%);height:clamp(84px,39cqh,245px);margin-bottom:clamp(8px,4cqh,28px);display:block}
 #emptyCanvasPrompt h2{font-size:clamp(23px,2.05vw,32px);line-height:1.25;letter-spacing:-1.1px;margin-bottom:9px}
 #emptyCanvasPrompt p{font-size:14px;color:var(--mute);margin:0 0 24px}
 #emptyCanvasPrompt .row{gap:11px;justify-content:center}
@@ -409,7 +414,7 @@ progress{width:100%}
     <section class="card pad">
       <h2><svg aria-hidden="true" class="ico ruler"><use href="#i-ruler"/></svg>Scale <span class="spacer"></span><span id="scaleStatusBadge" class="pill">Pixels</span></h2>
       <label for="knownLengthInput">Reference length</label>
-      <div class="compound"><input id="knownLengthInput" list="lengths" type="number" min="0.0000001" max="10000000" value="100" step="any"><select id="unitSelect" aria-label="Reference unit"><option>mm</option><option>cm</option></select></div>
+      <div class="compound"><input id="knownLengthInput" list="lengths" type="number" min="0.0000001" max="10000000" value="10" step="any"><select id="unitSelect" aria-label="Reference unit"><option>mm</option><option>cm</option></select></div>
       <div class="row"><button class="wide" id="modeCalibrate" title="Mark two ruler points on the photo (C)"><svg aria-hidden="true" class="ico ruler"><use href="#i-ruler"/></svg>Draw ruler<kbd>C</kbd></button><button class="hidden icon edge" id="clearScale" title="Remove scale" aria-label="Remove scale"><svg aria-hidden="true" class="ico close"><use href="#i-close"/></svg></button></div><button class="plain hidden wide" id="fitTicks" title="Snap to evenly spaced marks along the drawn ruler">Fit to ruler ticks</button>
     </section>
     <section class="card pad">
@@ -442,6 +447,9 @@ progress{width:100%}
       <button id="modeSelect" class="plain active" title="Select and edit points (V)" aria-label="Select"><svg aria-hidden="true" class="ico select"><use href="#i-select"/></svg><span>Select</span></button>
       <button id="modeAddSeedling" class="plain" title="Add seedling (A)" aria-label="Add seed"><svg aria-hidden="true" class="ico add"><use href="#i-add"/></svg><span>Add seed</span></button>
       <button id="modePan" class="plain" title="Pan (H)" aria-label="Pan"><svg aria-hidden="true" class="ico pan"><use href="#i-pan"/></svg><span>Pan</span></button>
+      <i class="sep"></i>
+      <button id="toolbarCalibrate" class="plain" title="Mark two ruler points on the photo (C)" aria-label="Calibrate"><svg aria-hidden="true" class="ico ruler"><use href="#i-ruler"/></svg><span>Calibrate</span></button>
+      <button id="toolbarAutoDetect" class="plain" title="Auto-detect seedlings (D)" aria-label="Auto-detect"><svg aria-hidden="true" class="ico scan"><use href="#i-scan"/></svg><span>Auto-detect</span></button>
       <i class="spacer"></i>
       <button id="btnUndo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg aria-hidden="true" class="ico undo"><use href="#i-undo"/></svg></button>
       <button id="btnRedo" class="icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled><svg aria-hidden="true" class="ico redo"><use href="#i-redo"/></svg></button>
@@ -460,48 +468,6 @@ progress{width:100%}
     <div id="canvasContainer">
       <canvas id="mainCanvas" aria-label="Seedling photo and measurements"></canvas>
       <div id="emptyCanvasPrompt">
-        <svg id="plant" viewBox="0 0 326 234" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<defs>
- <linearGradient id="lf" x1=".11" y1="0" x2=".92" y2="1"><stop stop-color="#c4d968"/><stop offset=".44" stop-color="#83be54"/><stop offset="1" stop-color="#23804b"/></linearGradient>
- <linearGradient id="rt" x1=".2" y1="1" x2=".8" y2="0"><stop stop-color="#187047"/><stop offset=".5" stop-color="#51a94e"/><stop offset="1" stop-color="#a5d75b"/></linearGradient>
- <linearGradient id="st" x1="0" y1="0" x2="1" y2=".3"><stop stop-color="#376f38"/><stop offset=".46" stop-color="#90be51"/><stop offset="1" stop-color="#a3cf57"/></linearGradient>
- <linearGradient id="sd" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#ffe7a5"/><stop offset=".53" stop-color="#d69b4b"/><stop offset="1" stop-color="#9f5a21"/></linearGradient>
- <linearGradient id="rad" x2=".5" y2="1"><stop stop-color="#a56b2e"/><stop offset=".5" stop-color="#c69951"/><stop offset="1" stop-color="#e8c989"/></linearGradient>
- <pattern id="grain" width="5" height="8" patternUnits="userSpaceOnUse"><circle cx="1" cy="6" r=".6" fill="#053d16" opacity=".19"/><circle cx="3" cy="3" r=".7" fill="#ecffbf" opacity=".25"/></pattern>
- <path id="leftleaf" d="M153 81C127 95 98 76 82 39c35-3 72 3 71 42Z"/>
- <path id="rightleaf" d="M171 65c-6-31 20-52 71-53-13 35-39 63-71 53Z"/>
-</defs>
-<g stroke="var(--green)" stroke-width="1.6" opacity=".53" stroke-linecap="round">
- <path d="M57 51V35q0-6 6-6h16m167 0h17q6 0 6 6v16M57 181v16q0 6 6 6h16m167 0h17q6 0 6-6v-16"/>
-</g>
-<g stroke="#8dae97" stroke-width="1.2" stroke-linecap="round">
- <path d="M66 68v98m0-98h11m-11 7h5m-5 7h5m-5 7h5m-5 7h8m-8 7h5m-5 7h5m-5 7h11m-11 7h5m-5 7h5m-5 7h5m-5 7h8m-8 7h5m-5 7h5m-5 7h11"/>
- <path stroke-dasharray="3 4" d="M86 117h159M195 81h61M188 173h68"/>
- <path d="M251 81v36m-4-36h8m-8 36h8" stroke="#37a66e"/><path d="M251 117v56m-4 0h8" stroke="#539fd6"/>
-</g>
-<g fill="var(--stage)" stroke-width="2.1"><circle cx="194" cy="81" r="3.5" stroke="#37a66e"/><circle cx="186" cy="173" r="3.5" stroke="#539fd6"/></g>
-<g stroke-linecap="round">
- <path d="M162 118C167 133 151 146 155 159S169 177 160 193 157 216 151 225" stroke="url(#rad)" stroke-width="3.2"/>
- <path d="M160 132c-10 12-19 5-27 21s-16 10-22 23m49-38c11-2 14 8 25 9s15 14 25 13m-55-3c-7 2-14 9-13 20s-11 18-13 26m33-39c15 11 3 21 22 30s10 13 13 16m-36-22c-10 0-8 13-17 16m16-10c13 1 9 10 15 16" stroke="url(#rad)" stroke-width="1.8"/>
- <path d="M146 142c-12-2-13 5-23 4m12 4c0 11-7 14-6 21m-9-6c-10 1-13 6-19 3m77-23c2-9 12-5 16-9m-11 11c1 5 5 11 10 12m9-3c9 0 8-6 16-4m-75 19c-4 0-3 10-10 12m6 4c5 10-2 12 0 19m34-15c6 7 0 11 8 17m-10-31c6 1 8 5 12 6m7 13c9 3 10 1 14 5m-45 4c8 6 3 14 6 16m-12-6-8 5" stroke="#cea665" stroke-width="1.05"/>
- <path d="M164 121C173 103 150 83 177 58" stroke="url(#st)" stroke-width="6.2"/>
- <path d="M166 118c7-15-14-34 12-60" stroke="#aecf61" stroke-width="1.4"/>
- <path d="M166 104q-2-17-21-28" stroke="#649d45" stroke-width="4"/>
- <use href="#leftleaf" fill="url(#lf)"/><use href="#rightleaf" fill="url(#rt)"/>
- <path d="M82 39q44 16 71 42C127 95 98 76 82 39Z" fill="#236f3d" opacity=".28"/>
- <path d="M171 65q38-38 71-53-19 57-71 53Z" fill="#125c3a" opacity=".29"/>
- <use href="#leftleaf" fill="url(#grain)"/><use href="#rightleaf" fill="url(#grain)"/>
- <g stroke="#daf195" opacity=".79"><path d="M154 82Q115 50 88 42m82 24q36-36 66-50" stroke-width="1.45"/>
- <path d="M140 71q-1-8-12-20m-1 12q-3-11-12-16m-3 7-7-9m34 26q-18-1-27-7m13-3-21-3m47 22-21-3m54-25 7-17m8 4 6-11m10 1 5-7m-35 30q13-1 25-7m-10-5 19-5m-43 26 21-5" stroke-width="1"/>
- </g>
- <path d="M163 118c-3-15-28-16-35-4-7 15 12 26 27 17 5-3 7-8 8-13Z" fill="url(#sd)"/>
- <path d="M131 114c8-10 24-6 29 3-6-7-16-8-23 0-3 4-7 2-6-3Z" fill="#ffe6a3" opacity=".8"/>
- <path d="M165 120c9-15 28-16 34-5 7 15-17 23-28 15-4-3-5-7-6-10Z" fill="url(#sd)"/>
- <path d="M168 120q15-14 27-7" stroke="#fce4a1" stroke-width="2.4"/>
- <path d="M135 128q13 6 23-5m18 7q12 0 18-7" stroke="#98541c" opacity=".43" stroke-width="1.5"/>
-</g>
-</svg>
-
         <h2>Add seedling photos</h2>
         <p>Drag and drop photos here or choose files to begin.</p>
         <div class="row"><button id="choose" class="primary"><svg aria-hidden="true" class="ico upload"><use href="#i-upload"/></svg>Choose photos</button><button id="demo"><svg aria-hidden="true" class="ico play"><use href="#i-play"/></svg>Try demo</button></div>
@@ -581,7 +547,7 @@ progress{width:100%}
         offsetY: 0,
         mode: 'select', // 'select'|'calibrate'|'roi'|'addSeedling'|'redrawShoot'|'redrawRoot'|'pan'
         calPoints: [],
-        knownLength: 100,
+        knownLength: 10,
         unit: 'mm',
         roi: null,
         roiDraft: null,
@@ -794,7 +760,7 @@ function setDarkMode(dark){
 on('btnDarkMode',()=>setDarkMode(!document.documentElement.classList.contains('dark')));
 
 // Each photo owns its scale, regions, annotation history and source image.
-const blank=()=>({seedlings:[],nextId:1,calPoints:[],roi:null,unit:state.unit,knownLength:state.knownLength,turns:0});
+const blank=()=>({seedlings:[],nextId:1,calPoints:[],roi:null,unit:current()?.demo?'mm':state.unit,knownLength:current()?.demo?10:state.knownLength,turns:0});
 function snapshot(){
   const {seedlings,nextId,calPoints,roi,knownLength,unit,turns}=state;
   return JSON.stringify({seedlings,nextId,calPoints,roi,knownLength,unit,turns});
@@ -2477,6 +2443,8 @@ function setMode(m){
   for(const [k,id] of Object.entries(modes)){
     $(id).classList.toggle('active',k===m);$(id).setAttribute('aria-pressed',k===m);
   }
+  $('toolbarCalibrate').classList.toggle('active',m==='calibrate');
+  $('toolbarCalibrate').setAttribute('aria-pressed',m==='calibrate');
   if(m==='addSeedling'){state.manualStage='seed';state.manualDraft={seed:null,root:[],shoot:[]}}
   if(m.startsWith('redraw')){
     const part=m==='redrawShoot'?'shoot':'root';state.manualStage=part;
@@ -2486,6 +2454,8 @@ function setMode(m){
   toolBanner();selection();render();
 }
 for(const [m,id] of Object.entries(modes))on(id,()=>{view('editor');setMode(m)});
+on('toolbarCalibrate',()=>$('modeCalibrate').click());
+on('toolbarAutoDetect',()=>$('btnAutoDetect').click());
 function toolBanner(){
   const m=state.mode,part=state.manualStage;
   let text='',action='';
@@ -3029,7 +2999,7 @@ async function demo(){
     stroke('M450 815h300M450 803v24M750 803v24','#aebfb7',4);
     for(let i=1;i<10;i++)stroke('M'+(450+i*30)+' 815v9','#aebfb7',2);
     g.fillStyle='#c8d9cf';g.font="bold 20px 'DM Sans',sans-serif";g.fillText('DEMO',36,852);
-    const data={...blank(),calPoints:[{x:450,y:815},{x:750,y:815}],knownLength:50,unit:'mm'};
+    const data={...blank(),calPoints:[{x:450,y:815},{x:510,y:815}],knownLength:10,unit:'mm'};
     const item=await itemFor(c.toDataURL(),'Demo · Six seedlings',{snap:data,demo:true});
     state.queue.push(item);view('editor');await activate(state.queue.length-1);
     const opts=settings();configure();try{await runAutoDetect(true)}finally{configure(opts)};
@@ -3443,7 +3413,7 @@ async function crossingDemo(){
     }
     for(let j=0;j<=10;j++)stroke('M'+(290+j*40)+' 610 v'+(j%5?16:27),'#bcc3bd',3);
     stroke('M290 610 H690','#bcc3bd',2);
-    const info={...blank(),calPoints:[{x:290,y:618},{x:690,y:618}],knownLength:100,unit:'mm'};
+    const info={...blank(),calPoints:[{x:290,y:618},{x:330,y:618}],knownLength:10,unit:'mm'};
     const item=await itemFor(c.toDataURL(),'Demo · Crossed roots',{snap:info,demo:true});
     state.queue.push(item);view('editor');await activate(state.queue.length-1);
     configure();await runAutoDetect(true);
