@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>SeedlingScan 5 · Shoot and root measurements</title>
+<title>SeedlingScan 5 · Shoot and root measurements (patched)</title>
 <style>
 /* Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 
@@ -187,7 +187,7 @@ input[type=checkbox]:checked:before{transform:translateX(14px)}
 #editor{overflow:hidden}
 #editor.full{position:fixed;inset:0;z-index:5;border-radius:0}
 .toolbar,.viewbar,#photoBar{flex:none;padding:11px 14px;gap:3px}
-.toolbar{border-bottom:1px solid var(--line)}
+.toolbar{border-bottom:1px solid var(--line);flex-wrap:wrap}
 .toolbar .plain{height:35px;padding:0 11px;gap:7px}
 .toolbar .active .select{fill:currentColor;fill-opacity:.12}
 #toolbarAutoDetect{color:var(--green);background:var(--tint)}
@@ -419,7 +419,7 @@ progress{width:100%}
     </section>
     <section class="card pad">
       <h2><svg aria-hidden="true" class="ico scan"><use href="#i-scan"/></svg>Detection<span class="spacer"></span><button class="icon" id="reset" title="Restore default detection settings" aria-label="Restore detection defaults"><svg aria-hidden="true" class="ico reset"><use href="#i-reset"/></svg></button></h2>
-      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic runs the original detector."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic</option></select></div>
+      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic (legacy)</option></select></div>
       <span class="label">Background</span>
       <div id="background" class="segment" role="group" aria-label="Background"><button data-bg="dark" aria-pressed="true"><i></i>Dark tray</button><button data-bg="light" aria-pressed="false"><i></i>Light paper</button></div>
       <div class="cap"><label for="maxSeedlingsInput">Max seedlings</label><input id="maxSeedlingsInput" list="limits" type="number" min="1" step="1" placeholder="Auto"></div>
@@ -547,7 +547,9 @@ progress{width:100%}
         offsetY: 0,
         mode: 'select', // 'select'|'calibrate'|'roi'|'addSeedling'|'redrawShoot'|'redrawRoot'|'pan'
         calPoints: [],
-        knownLength: 10,
+        referenceMm: 10,
+        scaleSource: null,
+        sharedScale: null,
         unit: 'mm',
         roi: null,
         roiDraft: null,
@@ -615,15 +617,24 @@ progress{width:100%}
         return total;
       }
 
+      const mmPerUnit=(unit=state.unit)=>unit==='cm'?10:1;
+      const mmFromUnit=(value,unit)=>value*mmPerUnit(unit);
+      const referenceLength=()=>state.referenceMm/mmPerUnit();
+      const minReferenceMm=1e-7,maxReferenceMm=1e7;
       function getPxPerUnit() {
-        if (state.calPoints.length === 2 && state.knownLength > 0) {
-          const px = dist(state.calPoints[0], state.calPoints[1]);
-          if (px > 1) return px / state.knownLength;
+        if(state.calPoints.length===2){
+          const px=dist(...state.calPoints);
+          if(px>1)return px/state.referenceMm*mmPerUnit();
         }
-        return null;
+        return state.sharedScale?state.sharedScale.pxPerMm*mmPerUnit():null;
       }
-
+      function scaleProvenance(){
+        if(state.sharedScale)return 'Shared: '+state.sharedScale.source;
+        if(!getPxPerUnit())return 'Uncalibrated';
+        return {manual:'Manual ruler',ticks:'Fitted ruler',demo:'Illustrated ruler'}[state.scaleSource]||'Manual ruler';
+      }
       function formatLength(px) {
+        if (px==null) return '—';
         const ppu = getPxPerUnit();
         if (!ppu) return `${Math.round(px)}`;
         const val = px / ppu;
@@ -638,8 +649,8 @@ progress{width:100%}
       function calcStats(values) {
         if (!values.length) return { mean: null, sd: null, min: null, max: null };
         const mean = values.reduce((a, b) => a + b, 0) / values.length;
-        const min = Math.min(...values);
-        const max = Math.max(...values);
+        let min=Infinity,max=-Infinity;
+        for(const value of values){min=Math.min(min,value);max=Math.max(max,value)}
         if (values.length < 2) return { mean, sd: 0, min, max };
         const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / (values.length - 1);
         return { mean, sd: Math.sqrt(variance), min, max };
@@ -666,21 +677,6 @@ progress{width:100%}
         return dist(p, { x: a.x + t * dx, y: a.y + t * dy });
       }
 
-      function simplifyPolyline(points, epsilon) {
-        if (points.length <= 2) return points;
-        let maxD = 0, idx = 0;
-        const first = points[0], last = points[points.length - 1];
-        for (let i = 1; i < points.length - 1; i++) {
-          const d = pointToSegmentDist(points[i], first, last);
-          if (d > maxD) { maxD = d; idx = i; }
-        }
-        if (maxD > epsilon) {
-          const left = simplifyPolyline(points.slice(0, idx + 1), epsilon);
-          const right = simplifyPolyline(points.slice(idx), epsilon);
-          return left.slice(0, -1).concat(right);
-        }
-        return [first, last];
-      }
 
       function rgbToHsv(r, g, b) {
         const rf = r / 255, gf = g / 255, bf = b / 255;
@@ -760,42 +756,89 @@ function setDarkMode(dark){
 on('btnDarkMode',()=>setDarkMode(!document.documentElement.classList.contains('dark')));
 
 // Each photo owns its scale, regions, annotation history and source image.
-const blank=()=>({seedlings:[],nextId:1,calPoints:[],roi:null,unit:current()?.demo?'mm':state.unit,knownLength:current()?.demo?10:state.knownLength,turns:0});
+const blank=()=>({
+  seedlings:[],nextId:1,calPoints:[],roi:null,unit:'mm',knownLength:10,
+  referenceMm:10,scaleSource:null,sharedScale:null,turns:0
+});
 function snapshot(){
-  const {seedlings,nextId,calPoints,roi,knownLength,unit,turns}=state;
-  return JSON.stringify({seedlings,nextId,calPoints,roi,knownLength,unit,turns});
+  const {seedlings,nextId,calPoints,roi,unit,referenceMm,scaleSource,sharedScale,turns}=state;
+  return JSON.stringify({seedlings,nextId,calPoints,roi,unit,knownLength:referenceLength(),referenceMm,scaleSource,sharedScale,turns});
 }
-function validate(o){
-  const point=p=>p && Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.max(Math.abs(p.x),Math.abs(p.y))<1e7;
-  const path=a=>Array.isArray(a)&&a.every(point);
+function validate(o,width,height){
   const invalid=()=>{throw Error('Invalid project data')};
-  if(!o||!Array.isArray(o.seedlings)||!path(o.calPoints)||o.calPoints.length>2||!['mm','cm'].includes(o.unit)||!Number.isFinite(o.knownLength)||o.knownLength<=0||o.knownLength>1e10)invalid();
+  if(!o||!Array.isArray(o.seedlings)||!Array.isArray(o.calPoints)||o.calPoints.length>2||!['mm','cm'].includes(o.unit))invalid();
+  if(o.turns!=null&&![0,1,2,3].includes(o.turns))invalid();
+  const turns=o.turns??0,w=turns%2?height:width,h=turns%2?width:height;
+  const referenceMm=o.referenceMm??mmFromUnit(o.knownLength,o.unit);
+  // Older files could store any positive reference up to the old import limit.
+  if(!Number.isFinite(referenceMm)||referenceMm<1e-12||referenceMm>1e11)invalid();
+  const tolerance=.01;
+  function point(p){
+    if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x< -tolerance||p.y< -tolerance||p.x>w+tolerance||p.y>h+tolerance)invalid();
+    return {x:clamp(p.x,0,w),y:clamp(p.y,0,h),...(p.handle===true?{handle:true}:{})};
+  }
+  function path(a){
+    if(!Array.isArray(a))invalid();
+    const points=[];
+    for(const item of a){
+      const p=point(item),last=points.at(-1);
+      if(last&&dist(p,last)<=1e-8){if(p.handle)last.handle=true}
+      else points.push(p);
+    }
+    return points.length>=2?points:[];
+  }
+  let calPoints=o.calPoints.map(point);
+  if(calPoints.length!==2||dist(...calPoints)<=1)calPoints=[];
+  let sharedScale=null;
+  if(o.sharedScale!=null){
+    const {pxPerMm,source}=o.sharedScale;
+    if(!Number.isFinite(pxPerMm)||pxPerMm<1e-11||pxPerMm>1e16||typeof source!=='string'||!source.trim()||calPoints.length)invalid();
+    sharedScale={pxPerMm,source:source.slice(0,180)};
+  }
+  const scaleSource=calPoints.length?(['manual','ticks','demo'].includes(o.scaleSource)?o.scaleSource:'manual'):null;
+  const maxTraceId=Number.MAX_SAFE_INTEGER-1000000;
   const ids=new Set();let max=0;
   const seedlings=o.seedlings.map(s=>{
-    if(!s||!Number.isSafeInteger(s.id)||s.id<1||ids.has(s.id)||!point(s.seed)||!path(s.shoot)||!path(s.root))invalid();
-    ids.add(s.id); max=Math.max(s.id,max);
-    return {id:s.id,seed:s.seed,shoot:s.shoot,root:s.root,confidence:Number.isFinite(s.confidence)?clamp(s.confidence,0,100):0,isManual:!!s.isManual,
+    if(!s||!Number.isSafeInteger(s.id)||s.id<1||ids.has(s.id))invalid();
+    ids.add(s.id);max=Math.max(max,s.id);
+    const seed=point(s.seed),shoot=path(s.shoot),root=path(s.root);
+    const absent={shoot:!shoot.length&&s.absent?.shoot===true,root:!root.length&&s.absent?.root===true};
+    return {id:s.id,seed,shoot,root,confidence:Number.isFinite(s.confidence)?clamp(s.confidence,0,100):0,isManual:!!s.isManual,
       method:s.method==='Enhanced'?'Enhanced':s.method==='Manual'?'Manual':'Classic',
-      reviewed:!!s.reviewed,absent:{shoot:!!s.absent?.shoot&&!s.shoot.length,root:!!s.absent?.root&&!s.root.length},
+      reviewed:s.reviewed===true&&(shoot.length>0||absent.shoot)&&(root.length>0||absent.root),absent,
       dense:{root:!!s.dense?.root,shoot:!!s.dense?.shoot},
       notes:s.notes?Object.fromEntries(['seed','shoot','root'].map(k=>[k,Array.isArray(s.notes[k])?s.notes[k].filter(t=>typeof t==='string').slice(0,10).map(t=>t.slice(0,60)):[]])):null};
   });
-  if(o.roi&&(!point(o.roi)||!Number.isFinite(o.roi.w)||!Number.isFinite(o.roi.h)||o.roi.w<=0||o.roi.h<=0))invalid();
-  return {seedlings,nextId:Math.max(max+1,Number.isSafeInteger(o.nextId)?o.nextId:1),calPoints:o.calPoints.length===2?o.calPoints:[],roi:o.roi||null,unit:o.unit,knownLength:o.knownLength,turns:[0,1,2,3].includes(o.turns)?o.turns:0};
+  if(max>=maxTraceId){seedlings.forEach((s,i)=>s.id=i+1);max=seedlings.length}
+  const nextId=Math.max(max+1,Number.isSafeInteger(o.nextId)&&o.nextId<maxTraceId?o.nextId:1);
+  let roi=null;
+  if(o.roi){
+    const r=o.roi,p=point(r);
+    if(!Number.isFinite(r.w)||!Number.isFinite(r.h)||r.w<=0||r.h<=0)invalid();
+    const end=point({x:r.x+r.w,y:r.y+r.h});
+    if(end.x<=p.x||end.y<=p.y)invalid();
+    roi={x:p.x,y:p.y,w:end.x-p.x,h:end.y-p.y};
+  }
+  return {seedlings,nextId,calPoints,roi,unit:o.unit,knownLength:referenceMm/mmPerUnit(o.unit),referenceMm,scaleSource,sharedScale,turns};
 }
-function orient(){
-  const base=state.base,odd=state.turns%2;
-  state.imgW=odd?base.height:base.width;state.imgH=odd?base.width:base.height;
-  if(!state.turns){state.img=base;return}
-  const c=document.createElement('canvas');c.width=state.imgW;c.height=state.imgH;
-  const g=c.getContext('2d');
-  g.translate(c.width/2,c.height/2);g.rotate(Math.PI/2*state.turns);
-  g.drawImage(base,-base.width/2,-base.height/2);state.img=c;
+function orient(base,turns){
+  const odd=turns%2,imgW=odd?base.height:base.width,imgH=odd?base.width:base.height;
+  if(!turns)return {img:base,imgW,imgH};
+  const img=document.createElement('canvas');img.width=imgW;img.height=imgH;
+  const g=img.getContext('2d');
+  if(!g||img.width!==imgW||img.height!==imgH)throw Error('Rotation canvas unavailable');
+  g.translate(imgW/2,imgH/2);g.rotate(Math.PI/2*turns);
+  g.drawImage(base,-base.width/2,-base.height/2);
+  // A readback detects canvases whose backing store could not be allocated.
+  g.getImageData(0,0,1,1);
+  return {img,imgW,imgH};
 }
 function applySnapshot(str,init=false){
-  const prev=state.turns;
-  Object.assign(state,JSON.parse(str));
-  if(init || prev!==state.turns){orient();state.fit=true}
+  cancelGesture();
+  const data=JSON.parse(str),reorient=init||state.turns!==data.turns;
+  const oriented=reorient?orient(state.base,data.turns):{};
+  Object.assign(state,data,oriented,{referenceMm:data.referenceMm??mmFromUnit(data.knownLength,data.unit)});
+  if(reorient)state.fit=true;
   state.selectedId=null;
   setMode('select');updateUI();
   if(state.fit)fitImageToCanvas();
@@ -829,33 +872,39 @@ function commitHistory(label){
 function travel(delta){
   const i=state.undoIndex+delta;
   if(!state.undoStack[i])return;
-  state.undoIndex=i;applySnapshot(state.undoStack[i]);persist();
+  try{applySnapshot(state.undoStack[i]);state.undoIndex=i;persist();updateUI()}
+  catch{showToast('Unable to restore this orientation.');return}
   showToast(delta<0?'Change undone':'Change redone');
 }
 on('btnUndo',()=>travel(-1));on('btnRedo',()=>travel(1));
 on('btnRotate',()=>{
   if(!state.img)return;
+  cancelGesture();
+  const turns=(state.turns+1)%4;
+  let oriented;
+  try{oriented=orient(state.base,turns)}catch{showToast('Unable to rotate this image at its original size.');return}
   setMode('select');
   const turn=p=>({...p,x:state.imgH-p.y,y:p.x});
   for(const s of state.seedlings){s.seed=turn(s.seed);s.shoot=s.shoot.map(turn);s.root=s.root.map(turn)}
   state.calPoints=state.calPoints.map(turn);
   const r=state.roi;
   if(r)state.roi={x:state.imgH-r.y-r.h,y:r.x,w:r.h,h:r.w};
-  state.turns=(state.turns+1)%4;orient();fitImageToCanvas();
+  Object.assign(state,oriented,{turns});fitImageToCanvas();
   commitHistory('Rotated photo 90°');
 });
 function history(){
   put('historyCount',state.historyLog.length||'');
   $('historyList').innerHTML=state.historyLog.map((e,i)=>'<div class="history"><div class="row"><b>'+esc(e.label)+'</b><button data-restore="'+i+'">Restore</button></div><small>'+esc(e.info)+'</small></div>').join('')||'<div class="empty">'+icon('history')+'<b>No edits yet</b><span>Changes to this photo will appear here.</span></div>';
   all('[data-restore]').forEach(b=>b.onclick=()=>{
-    applySnapshot(state.historyLog[+b.dataset.restore].snap);commitHistory('Restored earlier measurements');showToast('Measurements restored');
+    try{applySnapshot(state.historyLog[+b.dataset.restore].snap);commitHistory('Restored earlier measurements');showToast('Measurements restored')}
+    catch{showToast('Unable to restore this orientation.')}
   });
 }
 function resizeCanvas(){
   const r=container.getBoundingClientRect(); if(!r.width||!r.height)return;
   const dpr=window.devicePixelRatio||1;
   canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
   if(!state.fit && screenWidth){
     state.offsetX+=(r.width-screenWidth)/2;state.offsetY+=(r.height-screenHeight)/2;
   }
@@ -866,7 +915,7 @@ function fitImageToCanvas(){
   if(!state.img)return;
   const {width:w,height:h}=container.getBoundingClientRect();state.fit=true;
   if(!w||!h)return;
-  state.scale=Math.min((w-28)/state.imgW,(h-28)/state.imgH,12);
+  state.scale=Math.min(Math.max(1,w-28)/state.imgW,Math.max(1,h-28)/state.imgH,12);
   state.offsetX=(w-state.imgW*state.scale)/2;state.offsetY=(h-state.imgH*state.scale)/2;
   zoomLabel();render();
 }
@@ -952,7 +1001,6 @@ new ResizeObserver(resizeCanvas).observe(container);
 // Costs choose plausible routes, while coordinates alone determine measured length.
 function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
   const n=w*h, at=k=>({x:k%w,y:Math.floor(k/w)}), diag=Math.SQRT2;
-  const round=q=>Math.round(q*100)/100;
   const delta=[1,w,-1,-w,w+1,w-1,-w-1,1-w];
   const xy=(x,y)=>y*w+x;
   const near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
@@ -1008,7 +1056,9 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
   }
   // Estimate directions several pixels away from the junction. This reduces grid jitter.
   function addEdge(path,gap=false){
-    const u=nodes.get(path[0]),v=nodes.get(path.at(-1));if(!v||u===v)return;
+    const u=nodes.get(path[0]),v=nodes.get(path.at(-1));
+    if(!v)return;
+    if(u===v){u.hasLoop=true;return}
     const m=path.length-1,span=Math.min(m,Math.max(5,Math.round(12*scale)));
     let length=0,qualitySum=0,poor=0,shine=0;
     for(let j=0;j<=m;j++){
@@ -1046,7 +1096,8 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
         if(next===undefined)break;
         prev=k;k=next;path.push(k);
       }
-      if(u.i<k)addEdge(path);
+      if(u.i===k)u.hasLoop=true;
+      else if(u.i<k)addEdge(path);
     }
   }
   const starts=seeds.map(()=>[]),tips=[];
@@ -1069,26 +1120,30 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
     let best=null,dMin=gapRadius+.01;
     const x=t.pt.x,y=t.pt.y;
     for(let dy=-gapRadius;dy<=gapRadius;dy++)for(let dx=-gapRadius;dx<=gapRadius;dx++){
-      const b=free.get(xy(x+dx,y+dy));
+      const bx=x+dx,by=y+dy;
+      if(bx<1||bx>=w-1||by<1||by>=h-1)continue;
+      const b=free.get(xy(bx,by));
       if(!b||b===t||b.links.length!==1||b.links[0].edge.length<3)continue;
       const d=near(t.pt,b.pt);
       if(d>=dMin||d<1.5||dot(t.links[0].out,vec(t.pt,b.pt))>-.86||dot(b.links[0].out,vec(b.pt,t.pt))>-.86)continue;
-      best=b;dMin=d;
+      const count=Math.max(Math.abs(dx),Math.abs(dy));
+      const path=Array.from({length:count+1},(_,k)=>xy(Math.round(x+dx*k/count),Math.round(y+dy*k/count)));
+      if(path.slice(1,-1).every(i=>!cut[i]&&!skeleton[i]&&!glare?.[i])){best=path;dMin=d}
     }
-    if(best){
-      const count=Math.max(Math.abs(best.pt.x-x),Math.abs(best.pt.y-y));
-      const path=Array.from({length:count+1},(_,k)=>xy(Math.round(x+(best.pt.x-x)*k/count),Math.round(y+(best.pt.y-y)*k/count)));
-      if(path.slice(1,-1).every(i=>!cut[i]&&!skeleton[i]&&!glare?.[i]))addEdge(path,true);
-    }
+    if(best)addEdge(best,true);
   }
   const branches=t=>t.links.length>2;
   const shared=e=>branches(e.u)&&branches(e.v)&&e.length<Math.max(10,scale*32);
+  const loopBlocked=new Set();
   const candidateLists=seeds.map((s,si)=>{
     const origin={x:s.cx,y:s.cy},best=new Map(),heap=[],candidates=[];
+    const keyOf=o=>2*edges.length*o.link.index+o.carry.index;
     function push(o){
-      const key=o.link.index;
-      if(o.cost>=(best.get(key)??Infinity))return;
-      best.set(key,o.cost);
+      const key=keyOf(o),bucket=best.get(key)||[];
+      if(bucket.length===2&&o.cost>=bucket[1].cost)return;
+      bucket.push(o);bucket.sort((a,b)=>a.cost-b.cost);
+      if(bucket.length>2)bucket.pop();
+      best.set(key,bucket);
       let k=heap.length;
       while(k>0&&heap[(k-1)>>1].cost>o.cost){heap[k]=heap[(k-1)>>1];k=(k-1)>>1}
       heap[k]=o;
@@ -1109,14 +1164,15 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
     }
     for(const t of starts[si]){
       for(const l of t.links){const d=near(origin,t.pt);if(t.degree>1&&dot(l.out,vec(origin,t.pt))<-.35)continue;
-      push({prev:null,link:l,len:l.edge.length+d,cost:l.edge.cost+d,turn:0,depth:1});}
+      push({prev:null,link:l,carry:l,len:l.edge.length+d,cost:l.edge.cost+d,turn:0,depth:1});}
     }
     // Dijkstra state includes the incoming directed edge. Independent search per seed.
     let steps=0;
     while(heap.length&&steps++<12000){
       const u=pop(),l=u.link,node=l.to;
-      if(u.cost>best.get(l.index)||node.seed!=null||u.depth>300)continue;
-      if(node.links.length===1){
+      if(!best.get(keyOf(u)).includes(u)||node.seed!=null||u.depth>300)continue;
+      if(node.hasLoop)loopBlocked.add(si);
+      if(node.degree===1&&node.links.length===1){
         const path=[];for(let cur=u;cur;cur=cur.prev)path.push(cur.link);
         path.reverse();
         const last=l.edge;
@@ -1141,20 +1197,30 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
       }
       for(const a of node.links){
         if(a.edge===l.edge||a.to.seed!=null)continue;
-        // Carry the arriving tangent over chains of junction pixels. At an X,
-        // the skeleton can produce two Y nodes joined by a short shared section.
-        let before=u;
-        while(before.prev&&shared(before.link.edge))before=before.prev;
-        const angular=shared(a.edge)?0:1+dot(before.link.back,a.out);
-        if(angular>1.92&&before.link.edge.length>3&&a.edge.length>3)continue;
-        const widthChange=shoot||shared(a.edge)||a.edge.gap||before.link.edge.gap?0:
-          Math.min(1,Math.abs(Math.log(a.edge.width/before.link.edge.width)));
-        const turn=.43*widthChange+Math.max(0,angular)*(Math.min(1,before.link.edge.length/4,a.edge.length/4));
-        push({prev:u,link:a,len:u.len+a.edge.length,cost:u.cost+a.edge.cost+turn*Math.max(8,14*scale),turn:u.turn+turn,depth:u.depth+1});
+        let repeats=false;
+        for(let previous=u;previous;previous=previous.prev){
+          if(previous.link.to===a.to){repeats=true;break}
+        }
+        if(repeats)continue;
+        // The arriving tangent survives a short link between junctions.
+        const throughShared=shared(a.edge),before=u.carry;
+        const angular=throughShared?0:1+dot(before.back,a.out);
+        if(angular>1.92&&before.edge.length>3&&a.edge.length>3)continue;
+        const widthChange=shoot||throughShared||a.edge.gap||before.edge.gap?0:
+          Math.min(1,Math.abs(Math.log(a.edge.width/before.edge.width)));
+        const turn=.43*widthChange+Math.max(0,angular)*Math.min(1,before.edge.length/4,a.edge.length/4);
+        push({prev:u,link:a,carry:throughShared?before:a,len:u.len+a.edge.length,
+          cost:u.cost+a.edge.cost+turn*Math.max(8,14*scale),turn:u.turn+turn,depth:u.depth+1});
       }
     }
     candidates.sort((a,b)=>b.rank-a.rank);
-    const list=candidates.slice(0,6);
+    const retainedTips=new Map(),list=[];
+    for(const candidate of candidates){
+      const count=retainedTips.get(candidate.tip)||0;
+      if(count>=2)continue;
+      list.push(candidate);retainedTips.set(candidate.tip,count+1);
+      if(list.length===8)break;
+    }
     if(heap.length)for(const c of list)c.limited=true;
     return list;
   });
@@ -1195,7 +1261,7 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
   }
   return seeds.map((s,i)=>{
     const c=chosen[i];
-    if(!c)return {points:[],notes:[],score:0};
+    if(!c)return {points:[],notes:loopBlocked.has(i)?['Closed or overlapping branch']:[],score:0};
     let points=[{x:s.cx,y:s.cy}];
     for(const [j,l] of c.path.entries()){
       const a=l.rev?[...l.edge.path].reverse():l.edge.path;
@@ -1225,11 +1291,12 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
     });
     if(broken)notes.push('Possible break');
     if(c.weakFrac>.18)notes.push('Faint trace');
-    if(c.border)notes.push('Near edge');
+    const end=points.at(-1);
+    if(c.border||Math.min(end.x,end.y,w-1-end.x,h-1-end.y)<3*scale)notes.push('Near edge');
     if(c.sat)notes.push('Possible glare');
     if(c.limited)notes.push('Complex region');
     const score=Math.max(10,Math.round(98-29*c.weakFrac-19*c.tie-9*(c.competes||!!c.overlap)-8*Math.min(2,c.gaps)-15*c.border-15*(c.sat>0)-15*c.limited));
-    return {points:smoothCenter(points).map(p=>({x:round(p.x),y:round(p.y)})),notes,score};
+    return {points:smoothCenter(points),notes,score};
   });
 }
 
@@ -1251,13 +1318,36 @@ function smoothCenter(points){
 
 
 // Local RGB detector. Pixel centers are mapped back into the full source photo.
+// Sample seed centers as line hypotheses so diagonal rows use the same
+// perpendicular acceptance band as axis-aligned rows.
+function filterSeedBand(seeds,w,h){
+  if(seeds.length<4)return seeds;
+  const sample=[...seeds].sort((a,b)=>b.qualityScore-a.qualityScore).slice(0,24);
+  const radii=sample.map(s=>s.radius).sort((a,b)=>a-b);
+  const width=Math.max(8,Math.min(Math.min(w,h)*.13,radii[radii.length>>1]*1.65));
+  let best=null;
+  for(let i=0;i<sample.length;i++)for(let j=i+1;j<sample.length;j++){
+    const a=sample[i],b=sample[j],dx=b.cx-a.cx,dy=b.cy-a.cy,length=Math.hypot(dx,dy);
+    if(length<width*3)continue;
+    const inliers=[];
+    let residual=0;
+    for(const seed of seeds){
+      const distance=Math.abs(dx*(seed.cy-a.cy)-dy*(seed.cx-a.cx))/length;
+      if(distance<=width){inliers.push(seed);residual+=distance}
+    }
+    if(!best||inliers.length>best.inliers.length||(inliers.length===best.inliers.length&&residual<best.residual))best={inliers,residual};
+  }
+  return best&&best.inliers.length>=Math.max(3,Math.ceil(seeds.length*.65))?best.inliers:seeds;
+}
 function traceRGB({data,w,h,box,settings:state}){
   const n=w*h,rx0=0,ry0=0,rx1=w-1,ry1=h-1;
   const scale=Math.max(1,Math.min(3,Math.max(w,h)/900)),light=state.bgMode==='light';
   const lum=new Uint8Array(n),seedMask=new Uint8Array(n),shootMask=new Uint8Array(n);
-  const strength=new Uint8Array(n),greens=new Uint8Array(n),glare=new Uint8Array(n);
+  const strength=new Uint8Array(n),greens=new Uint8Array(n),glare=new Uint8Array(n),valid=new Uint8Array(n);
   const sens=(state.seedSens-20)/70;
   for(let i=0;i<n;i++){
+    if(data[i*4+3]<245)continue;
+    valid[i]=1;
     const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
     lum[i]=(r*77+g*150+b*29)>>8;
     const {h:angle,s,v}=rgbToHsv(r,g,b);
@@ -1273,28 +1363,33 @@ function traceRGB({data,w,h,box,settings:state}){
     const k=Math.round(r/Math.hypot(a,b));
     return [k*a,k*b,(b-a*w)];
   }));
-  const rootMask=new Uint8Array(n),rootWeakMask=new Uint8Array(n),halo=radii.at(-1);
+  const rootWeakMask=new Uint8Array(n),halo=radii.at(-1);
   const hi=state.rootSens,lo=Math.max(2,hi*.39);
   for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){
-    if(seedMask[i]||shootMask[i])continue;
+    if(!valid[i]||seedMask[i]||shootMask[i])continue;
     const m=lum[i],inside=x>=halo&&x<w-halo&&y>=halo&&y<h-halo;
     let best=0,bright=0;
     for(const rows of spans){
       for(const [dx,dy,t] of rows){
         if(!inside&&(x<dx||x+dx>=w||y<Math.abs(dy)||y+Math.abs(dy)>=h))continue;
-        const j=dx+w*dy,low=Math.min(lum[i-j],lum[i+j]),high=Math.max(lum[i-j],lum[i+j]);
+        const j=dx+w*dy;
+        if(!valid[i-j]||!valid[i+j])continue;
+        const low=Math.min(lum[i-j],lum[i+j]),high=Math.max(lum[i-j],lum[i+j]);
         let ridge=light?low-m:m-high;
         if(m>=249&&low>238)bright++;
         if(ridge<=best||ridge<lo*.7)continue;
-        const continuity=Math.min(Math.abs(m-lum[i+t]),Math.abs(m-lum[i-t]));
-        ridge=Math.max(0,ridge-.39*continuity);
+        if(!valid[i+t]||!valid[i-t])continue;
+        const left=Math.abs(m-lum[i+t]),right=Math.abs(m-lum[i-t]);
+        const continuity=.3*Math.min(left,right)+.1*Math.max(left,right);
+        const flankVariation=high-low;
+        ridge=Math.max(0,ridge-continuity)/(1+Math.min(.75,flankVariation/48));
         if(ridge>best)best=ridge;
       }
     }
-    if(!light&&m>=249&&bright>=9)glare[i]=1;
+    if(!light&&m>=249&&bright>=9){glare[i]=1;continue}
     if(best>=lo){
       strength[i]=Math.max(1,Math.min(255,Math.round(172*best/hi)));
-      rootWeakMask[i]=1;if(best>=hi)rootMask[i]=1;
+      rootWeakMask[i]=1;
     }
   }
   // Preserve long faint components even if their peak never reaches the strong threshold.
@@ -1304,15 +1399,18 @@ function traceRGB({data,w,h,box,settings:state}){
     const offsets=[-1,1,w,-w,w-1,w+1,1-w,-1-w];
     for(let i=0;i<n;i++)if(mask[i]&&!flags[i]){
       let head=0,tail=1,strong=0;
+      let minX=w,minY=h,maxX=-1,maxY=-1;
       q[0]=i;flags[i]=1;
       while(head<tail){
-        const k=q[head++];strong+=quality[k]>=163;
+        const k=q[head++],x=k%w,y=Math.floor(k/w);strong+=quality[k]>=163;
+        minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
         for(const d of offsets){
-          const a=k+d;if(!mask[a]||flags[a])continue;
+          const a=k+d;if(!mask[a]||flags[a]||Math.abs(a%w-x)>1)continue;
           flags[a]=1;q[tail++]=a;
         }
       }
-      if(tail<minSize||(!strong&&root&&tail<Math.ceil(10*scale)))
+      const span=Math.hypot(maxX-minX,maxY-minY);
+      if(tail<minSize||(!strong&&root&&(span<8*scale||span*span<1.3*tail)))
         for(let j=0;j<tail;j++)mask[q[j]]=0;
     }
   }
@@ -1361,7 +1459,7 @@ function traceRGB({data,w,h,box,settings:state}){
 
         // 4. Connected components on seeds with shape & solidity checks
         const visited = new Uint8Array(n);
-        const queue = new Int32Array(n);
+        const queue = q;
         const rawSeeds = [];
         const minSeedArea = Math.max(24, Math.round(n * 0.000036));
         const maxSeedArea = Math.max(250,Math.round(n * 0.055));
@@ -1472,24 +1570,7 @@ function traceRGB({data,w,h,box,settings:state}){
         });
 
         // Filter off-line false positives (e.g. yellowed leaf tips far from the main tray seed row/column)
-        if (state.alignBand && validSeeds.length >= 4) {
-          const topHalf = [...validSeeds].sort((a, b) => b.qualityScore - a.qualityScore).slice(0, Math.max(3, Math.ceil(validSeeds.length * 0.65)));
-          const xsT = topHalf.map(s => s.cx).sort((a, b) => a - b);
-          const ysT = topHalf.map(s => s.cy).sort((a, b) => a - b);
-          const spanX = xsT[xsT.length - 1] - xsT[0];
-          const spanY = ysT[ysT.length - 1] - ysT[0];
-          const isHorizRow = spanX >= spanY;
-          const perpCoords = isHorizRow ? ysT : xsT;
-          const medianPerp = perpCoords[Math.floor(perpCoords.length / 2)];
-          const bandHalf = Math.max(42, Math.min(w, h) * 0.14);
-
-          const aligned = validSeeds.filter(s => {
-            const dPerp = Math.abs((isHorizRow ? s.cy : s.cx) - medianPerp);
-            return dPerp <= bandHalf;
-          });
-          if (aligned.length >= 2) validSeeds = aligned;
-        }
-
+        if(state.alignBand)validSeeds=filterSeedBand(validSeeds,w,h);
         // Optional Max Seedlings cap (keeps highest-scoring true seeds)
         if (state.maxSeedlings > 0 && validSeeds.length > state.maxSeedlings) {
           validSeeds.sort((a, b) => b.qualityScore - a.qualityScore);
@@ -1513,7 +1594,7 @@ function traceRGB({data,w,h,box,settings:state}){
   if(validSeeds.length>240)throw Error('Too many seed candidates. Limit the scan area or set Max seedlings.');
   const shoots=traceNetwork(shootMask,greens,validSeeds,w,h,scale,true);
   const roots=traceNetwork(rootWeakMask,strength,validSeeds,w,h,scale,false,glare);
-  const map=p=>({x:+(box.x+(p.x+.5)*box.w/w).toFixed(3),y:+(box.y+(p.y+.5)*box.h/h).toFixed(3)});
+  const map=p=>({x:box.x+(p.x+.5)*box.w/w,y:box.y+(p.y+.5)*box.h/h});
   return validSeeds.map((s,i)=>{
     const shoot=shoots[i],root=roots[i],warnings=[];
     if(s.area<refArea*.4||s.area>refArea*2.6)warnings.push('Check seed size');
@@ -1525,18 +1606,26 @@ function traceRGB({data,w,h,box,settings:state}){
   });
 }
 
+function analysisSize(box){
+  const fine=state.tracer==='fine',maxArea=fine?4500000:2100000;
+  const k=Math.min(1,(fine?3200:1920)/Math.max(box.w,box.h),Math.sqrt(maxArea/(box.w*box.h)));
+  let w=Math.round(k*box.w),h=Math.round(k*box.h);
+  if(w*h>maxArea){if(w>=h)w=Math.floor(maxArea/h);else h=Math.floor(maxArea/w)}
+  return {k,w,h};
+}
 function scanInput(){
   const box=state.roi||{x:0,y:0,w:state.imgW,h:state.imgH};
-  const fine=state.tracer==='fine';
-  const k=Math.min(1,(fine?3200:1920)/Math.max(box.w,box.h),Math.sqrt((fine?4500000:2100000)/(box.w*box.h)));
-  const w=Math.round(k*box.w),h=Math.round(k*box.h);
+  const {k,w,h}=analysisSize(box);
   if(Math.min(w,h)<12)throw Error('Choose a larger scan area.');
   const c=document.createElement('canvas');c.width=w;c.height=h;
-  const g=c.getContext('2d',{willReadFrequently:true});
-  if(k<1)g.imageSmoothingQuality='high';else g.imageSmoothingEnabled=false;
-  g.drawImage(state.img,box.x,box.y,box.w,box.h,0,0,w,h);
-  const data=g.getImageData(0,0,w,h).data;
-  c.width=c.height=1;
+  let data;
+  try{
+    const g=c.getContext('2d',{willReadFrequently:true});
+    if(!g)throw Error('Analysis canvas unavailable. Choose a smaller scan area.');
+    if(k<1)g.imageSmoothingQuality='high';else g.imageSmoothingEnabled=false;
+    g.drawImage(state.img,box.x,box.y,box.w,box.h,0,0,w,h);
+    data=g.getImageData(0,0,w,h).data;
+  }finally{c.width=c.height=1}
   return {data,w,h,box,settings:settings()};
 }
 function acceptScan(results,silent){
@@ -1555,31 +1644,61 @@ function acceptScan(results,silent){
 // and hosts that block blob workers, use the exact same functions locally.
 function runAutoDetect(silent=false){
   if(state.tracer==='classic')return runClassic(silent);
-  const input=scanInput();
+  const input=scanInput(),photo=current();
   if(typeof Worker==='undefined')return acceptScan(traceRGB(input),silent);
-  const script=[rgbToHsv,smoothCenter,traceNetwork,traceRGB].map(f=>f.toString()).join('\n')+
+  const script=[rgbToHsv,smoothCenter,traceNetwork,filterSeedBand,traceRGB].map(f=>f.toString()).join('\n')+
     '\nself.onmessage=e=>{try{postMessage({items:traceRGB(e.data)})}catch(err){postMessage({error:err.message})}}';
   return new Promise((resolve,reject)=>{
-    let worker,url,finished=false;
+    let worker,url,timer,started=false,finished=false;
+    const cancel=popup.open&&$('progress')?document.createElement('button'):null;
     function cleanup(){
       if(finished)return false;
-      finished=true;if(worker)worker.terminate();if(url)URL.revokeObjectURL(url);
+      finished=true;clearTimeout(timer);
+      if(worker)worker.terminate();
+      if(url)URL.revokeObjectURL(url);
+      cancel?.remove();
       return true;
+    }
+    function fail(message,code){
+      if(cleanup())reject(Object.assign(Error(message),{code}));
     }
     function finish(read){
       if(!cleanup())return;
-      try{resolve(acceptScan(read(),silent))}catch(err){reject(err)}
+      try{
+        if(current()!==photo)throw Error('The active photo changed before the scan finished.');
+        const items=read();
+        if(!Array.isArray(items))throw Error('Invalid analysis result.');
+        resolve(acceptScan(items,silent));
+      }catch(err){reject(err)}
+    }
+    function fallback(){
+      finish(()=>traceRGB(input.data.byteLength?input:{...input,data:scanInput().data}));
     }
     try{
-      url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+      if(cancel){
+        cancel.textContent='Cancel scan';cancel.type='button';
+        cancel.onclick=()=>fail('Scan canceled.','SCAN_CANCELLED');
+        $('dialogBody').append(cancel);
+      }
+      const ready='\npostMessage({ready:true});';
+      url=URL.createObjectURL(new Blob([script,ready],{type:'text/javascript'}));
       worker=new Worker(url);
-      worker.onmessage=e=>finish(()=>{if(e.data.error)throw Error(e.data.error);return e.data.items});
-      worker.onerror=e=>{e.preventDefault();finish(()=>traceRGB(input))};
-      worker.postMessage(input);
-    }catch{finish(()=>traceRGB(input))}
+      worker.onmessage=e=>{
+        if(finished)return;
+        if(e.data?.ready===true){
+          if(started)return;
+          started=true;
+          try{worker.postMessage(input,[input.data.buffer])}catch{fallback()}
+          return;
+        }
+        finish(()=>{if(e.data?.error)throw Error(e.data.error);return e.data?.items});
+      };
+      worker.onerror=e=>{e.preventDefault();if(started)fail('Analysis worker stopped. Try a smaller scan area.');else fallback()};
+      worker.onmessageerror=()=>fail('Analysis data could not be read. Try the scan again.');
+      timer=setTimeout(()=>fail('The scan did not finish. Try a smaller scan area.'),60000);
+    }catch{fallback()}
   });
 }
-
 function runClassic(silent = false) {
         if (!state.img) {
           if (!silent) showToast('Upload a photo first');
@@ -1596,14 +1715,17 @@ function runClassic(silent = false) {
         off.height = h;
         const octx = off.getContext('2d', { willReadFrequently: true });
         octx.drawImage(state.img, 0, 0, w, h);
-        const imgData = octx.getImageData(0, 0, w, h).data;
+        let imgData;
+        try{imgData=octx.getImageData(0,0,w,h).data}finally{off.width=off.height=1}
+        const sx=w/state.imgW,sy=h/state.imgH;
+        const toImage=(x,y)=>({x:(x+.5)/sx,y:(y+.5)/sy});
 
         let rx0 = 0, ry0 = 0, rx1 = w - 1, ry1 = h - 1;
         if (state.roi) {
-          rx0 = Math.max(0, Math.floor(state.roi.x * ratio));
-          ry0 = Math.max(0, Math.floor(state.roi.y * ratio));
-          rx1 = Math.min(w - 1, Math.ceil((state.roi.x + state.roi.w) * ratio));
-          ry1 = Math.min(h - 1, Math.ceil((state.roi.y + state.roi.h) * ratio));
+          rx0 = Math.max(0, Math.ceil(state.roi.x*sx-.5));
+          ry0 = Math.max(0, Math.ceil(state.roi.y*sy-.5));
+          rx1 = Math.min(w - 1, Math.ceil((state.roi.x+state.roi.w)*sx-.5)-1);
+          ry1 = Math.min(h - 1, Math.ceil((state.roi.y+state.roi.h)*sy-.5)-1);
         }
 
         const n = w * h;
@@ -1611,6 +1733,10 @@ function runClassic(silent = false) {
         const seedMask = new Uint8Array(n);
         const shootMask = new Uint8Array(n);
 
+        for(let i=0;i<n;i++){
+          const j=4*i;
+          lum[i]=imgData[j+3]>=245?(imgData[j]*77+imgData[j+1]*150+imgData[j+2]*29)>>8:state.bgMode==='light'?255:0;
+        }
         const seedSensNorm = (state.seedSens - 20) / 70;
         const minSeedSat = 0.30 - seedSensNorm * 0.16; // Catches both golden-brown and pale straw/bleached hulls
         const minSeedRB = 34 - seedSensNorm * 18;
@@ -1625,7 +1751,7 @@ function runClassic(silent = false) {
             const idx = rowOff + x;
             const p = idx * 4;
             const r = imgData[p], g = imgData[p + 1], b = imgData[p + 2];
-            lum[idx] = (r * 77 + g * 150 + b * 29) >> 8;
+            if(imgData[p+3]<245)continue;
 
             const hsv = rgbToHsv(r, g, b);
             const isShoot = (hsv.h >= 46 && hsv.h <= 165 && hsv.s >= 0.14 && hsv.v >= 0.20 && (g - b) >= minShootGB && g >= r - 3);
@@ -1683,7 +1809,8 @@ function runClassic(silent = false) {
           const rowOff = y * w;
           for (let x = rx0; x <= rx1; x++) {
             const idx = rowOff + x;
-            if (shootMask[idx]) continue;
+            if (shootMask[idx]||imgData[4*idx+3]<245) continue;
+            if([-2,2,-2*w,2*w].some(d=>idx+d>=0&&idx+d<n&&imgData[4*(idx+d)+3]<245))continue;
             const bg = localMean[idx];
             if (state.bgMode === 'dark') {
               if (bg > 185) continue;
@@ -1856,24 +1983,7 @@ function runClassic(silent = false) {
         });
 
         // Filter off-line false positives (e.g. yellowed leaf tips far from the main tray seed row/column)
-        if (state.alignBand && validSeeds.length >= 4) {
-          const topHalf = [...validSeeds].sort((a, b) => b.qualityScore - a.qualityScore).slice(0, Math.max(3, Math.ceil(validSeeds.length * 0.65)));
-          const xsT = topHalf.map(s => s.cx).sort((a, b) => a - b);
-          const ysT = topHalf.map(s => s.cy).sort((a, b) => a - b);
-          const spanX = xsT[xsT.length - 1] - xsT[0];
-          const spanY = ysT[ysT.length - 1] - ysT[0];
-          const isHorizRow = spanX >= spanY;
-          const perpCoords = isHorizRow ? ysT : xsT;
-          const medianPerp = perpCoords[Math.floor(perpCoords.length / 2)];
-          const bandHalf = Math.max(42, Math.min(w, h) * 0.14);
-
-          const aligned = validSeeds.filter(s => {
-            const dPerp = Math.abs((isHorizRow ? s.cy : s.cx) - medianPerp);
-            return dPerp <= bandHalf;
-          });
-          if (aligned.length >= 2) validSeeds = aligned;
-        }
-
+        if(state.alignBand)validSeeds=filterSeedBand(validSeeds,w,h);
         // Optional Max Seedlings cap (keeps highest-scoring true seeds)
         if (state.maxSeedlings > 0 && validSeeds.length > state.maxSeedlings) {
           validSeeds.sort((a, b) => b.qualityScore - a.qualityScore);
@@ -1955,17 +2065,17 @@ function runClassic(silent = false) {
           let cur = tip, guard = 0;
           while (cur !== -1 && guard++ < n) {
             const px = cur % w, py = (cur - px) / w;
-            rawPts.push({ x: px / ratio, y: py / ratio });
+            rawPts.push(toImage(px,py));
             cur = shootParent[cur];
           }
           rawPts.reverse();
-          const seedPt = { x: s.cx / ratio, y: s.cy / ratio };
-          const simplified = simplifyPolyline([seedPt, ...rawPts], Math.max(4, state.imgW * 0.004));
-          const tipPt = simplified[simplified.length - 1];
+          const seedPt=toImage(s.cx,s.cy);
+          const points=markHandles([seedPt,...rawPts],Math.max(1,1/sx));
+          const tipPt=points.at(-1);
           const vx = tipPt.x - seedPt.x, vy = tipPt.y - seedPt.y;
           const vlen = Math.hypot(vx, vy) || 1;
           shootDirs[si] = { dx: vx / vlen, dy: vy / vlen, hasShoot: true };
-          return simplified;
+          return points;
         });
 
         let avgDx = 0, avgDy = 0, shootCount = 0;
@@ -2040,12 +2150,12 @@ function runClassic(silent = false) {
           let cur = tip, guard = 0;
           while (cur !== -1 && guard++ < n) {
             const px = cur % w, py = (cur - px) / w;
-            rawPts.push({ x: px / ratio, y: py / ratio });
+            rawPts.push(toImage(px,py));
             cur = rootParent[cur];
           }
           rawPts.reverse();
-          const seedPt = { x: s.cx / ratio, y: s.cy / ratio };
-          return simplifyPolyline([seedPt, ...rawPts], Math.max(3, state.imgW * 0.0035));
+          const seedPt=toImage(s.cx,s.cy);
+          return markHandles([seedPt,...rawPts],Math.max(1,1/sx));
         });
 
         // 8. Compute Per-Detection Confidence Score (0..100%)
@@ -2072,7 +2182,8 @@ function runClassic(silent = false) {
 
           return {
             id: state.nextId++,
-            seed: { x: s.cx / ratio, y: s.cy / ratio },
+            seed: toImage(s.cx,s.cy),
+            method:'Classic',dense:{root:true,shoot:true},
             shoot: shootPaths[si],
             root: rootPaths[si],
             confidence: Math.max(40, Math.min(99, Math.round(conf))),
@@ -2209,7 +2320,7 @@ function runClassic(silent = false) {
             targetCtx.stroke();
 
             const mx = (c0.x + c1.x) / 2, my = (c0.y + c1.y) / 2;
-            drawTag(targetCtx, mx, my - (isExport ? 18 : 12), `${state.knownLength} ${state.unit}`, 'rgba(15,23,42,0.88)', '#fda4af', isExport ? 18 : 11);
+            drawTag(targetCtx, mx, my - (isExport ? 18 : 12), `${referenceLength()} ${state.unit}`, 'rgba(15,23,42,0.88)', '#fda4af', isExport ? 18 : 11);
           }
 
           cal.forEach(pt => {
@@ -2332,22 +2443,32 @@ function boundsOfHandle(s,part,i){
   while(b<s[part].length-1&&!handleAt(s,part,b))b++;
   return [a,b];
 }
-function moveHandle(s,part,i,p){
-  const a=s[part],[left,right]=boundsOfHandle(s,part,i),dx=p.x-a[i].x,dy=p.y-a[i].y;
+function handleBase(s,part,i){
+  const [start,end]=boundsOfHandle(s,part,i),points=s[part].slice(start,end+1);
+  const arc=[0];
+  for(let j=1;j<points.length;j++)arc.push(arc[j-1]+dist(points[j-1],points[j]));
+  return {start,end,points,arc};
+}
+function moveHandle(s,part,i,p,base=handleBase(s,part,i)){
+  const a=s[part],{start,end,points,arc}=base,center=i-start,original=points[center];
+  const dx=p.x-original.x,dy=p.y-original.y;
   if(s.dense?.[part]){
-    for(let j=left+1;j<right;j++){
-      if(j===i)continue;
-      const fraction=j<i?(j-left)/(i-left):(right-j)/(right-i);
-      a[j]=bounded({x:a[j].x+fraction*dx,y:a[j].y+fraction*dy});
+    for(let j=1;j<points.length-1;j++){
+      if(j===center)continue;
+      const span=j<center?arc[center]:arc.at(-1)-arc[center];
+      const fraction=span?(j<center?arc[j]:arc.at(-1)-arc[j])/span:0;
+      a[start+j]=bounded({x:points[j].x+fraction*dx,y:points[j].y+fraction*dy});
     }
   }
   a[i]=s.dense?.[part]&&i?{...p,handle:true}:{...p};
 }
 function dropHandle(s,part,i){
-  const pts=s[part],[a,b]=boundsOfHandle(s,part,i);
-  if(i===pts.length-1)pts.splice(a+1);
-  else pts.splice(a+1,b-a-1);
+  const pts=s[part];
+  if(s.dense?.[part]&&i<pts.length-1){delete pts[i].handle;return false}
+  if(s.dense?.[part])pts.splice(boundsOfHandle(s,part,i)[0]+1);
+  else pts.splice(i,1);
   if(pts.length<2)s[part]=[];
+  return true;
 }
 function updatePart(s,part,reset=false){
   if(!s)return;
@@ -2360,6 +2481,11 @@ function updatePart(s,part,reset=false){
   }
   if(s.absent)s.absent[part]=false;
 }
+function cleanPath(points){
+  const out=[];
+  for(const p of points)if(!out.length||dist(out.at(-1),p)>1e-8)out.push(p);
+  return out.length>1?out:[];
+}
 function partStatus(s,k){
   if(s[k].length>=2)return 'Measured';
   return s.absent?.[k]?'Absent':'Unresolved';
@@ -2371,11 +2497,12 @@ function measure(s,k){
 function reasons(s){
   const result=[];
   for(const part of ['root','shoot']){
-    if(partStatus(s,part)==='Unresolved')result.push('Missing '+part);
-    else if(s[part].length)for(const t of s.notes?.[part]||[])result.push(t+' · '+part);
+    const status=partStatus(s,part);
+    if(status==='Unresolved')result.push('Missing '+part);
+    if(status!=='Absent')for(const t of s.notes?.[part]||[])result.push(t+' · '+part);
   }
   result.push(...(s.notes?.seed||[]));
-  if(!s.isManual&&!s.notes&&s.confidence<80)result.push('Low classic score');
+  if(!s.isManual&&(s.method||'Classic')==='Classic'&&s.confidence<80)result.push('Low classic score');
   return result;
 }
 const unresolved=s=>['root','shoot'].some(p=>partStatus(s,p)==='Unresolved');
@@ -2383,7 +2510,7 @@ const needsReview=s=>unresolved(s)||(!s.reviewed&&reasons(s).length>0);
 const reviewState=s=>unresolved(s)?'Missing':s.reviewed?'Checked':needsReview(s)?'Review':s.isManual?'Manual':'Auto';
 function reviewQueue(){
   const pending=state.seedlings.filter(needsReview);
-  return pending.sort((a,b)=>Number(unresolved(b))-Number(unresolved(a))||b.confidence*-1+a.confidence);
+  return pending.sort((a,b)=>Number(unresolved(b))-Number(unresolved(a))||reasons(b).length-reasons(a).length);
 }
 function inspect(id){
   closeDialog();view('editor');selectId(id);
@@ -2408,9 +2535,9 @@ function inspectStatus(){
   const note=reasons(s),swaps=swapChoices(s);
   dialog('Check seedling #'+(state.seedlings.indexOf(s)+1),'<p>'+esc(note.length?note.join(' • '):'Compare both paths with the photograph.')+'</p>'+
     ['shoot','root'].map(k=>'<div class="inspectLine"><b>'+k[0].toUpperCase()+k.slice(1)+'</b><span>'+
-      (s[k].length?formatLength(measure(s,k))+' '+unit():partStatus(s,k))+'</span><button id="redo'+k+'">Redraw</button>'+
+      (partStatus(s,k)==='Measured'?formatLength(measure(s,k))+' '+unit():partStatus(s,k))+'</span><button id="redo'+k+'">Redraw</button>'+
       (!s[k].length?'<button id="zero'+k+'">'+(s.absent?.[k]?'Undo zero':'Absent = 0')+'</button>':'')+'</div>').join('')+
-    swaps.map((choice,k)=>'<button class="wide" id="swap'+k+'">Preview root tip swap with #'+(state.seedlings.indexOf(choice.other)+1)+'</button>').join('')+
+    swaps.map((choice,k)=>'<button class="wide" id="swap'+k+'">Preview root tip swap with #'+(state.seedlings.indexOf(choice.other)+1)+' <small>'+Math.round(choice.join.x)+', '+Math.round(choice.join.y)+' px</small></button>').join('')+
     '<small>Only mark an organ absent if you can verify it. Unresolved measurements and incomplete totals stay blank. Flagged traces with both paths still contribute to the means.</small>'+
     (unresolved(s)?'':'<button id="acceptTrace" class="primary">'+(s.reviewed?'Reopen review':'Mark checked')+'</button>')+
     (reviewQueue().some(t=>t!==s)?'<button id="reviewNext">Inspect another flagged seed</button>':''));
@@ -2438,8 +2565,11 @@ const pointers=new Map();let pinch=null;
 function setMode(m){
   if(!state.img&&m!=='select'){showToast('Choose a photo or try the demo first.');return}
   if((m==='addPoint'||m.startsWith('redraw'))&&!selected())return;
+  if(state.dragTarget)cancelGesture();
+  const captured=[...pointers.keys()];pointers.clear();pinch=null;
+  for(const pointerId of captured)if(canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
   state.mode=m;state.manualDraft=null;state.manualStage=null;state.pointerImg=null;state.selectedVertex=null;
-  state.dragTarget=null;state.roiDraft=null;state.calDraft=[];pointers.clear();pinch=null;
+  state.dragTarget=null;state.roiDraft=null;state.calDraft=[];
   for(const [k,id] of Object.entries(modes)){
     $(id).classList.toggle('active',k===m);$(id).setAttribute('aria-pressed',k===m);
   }
@@ -2459,7 +2589,7 @@ on('toolbarAutoDetect',()=>$('btnAutoDetect').click());
 function toolBanner(){
   const m=state.mode,part=state.manualStage;
   let text='',action='';
-  if(m==='calibrate')text='Mark the '+(state.calDraft.length?'second':'first')+' end of a '+state.knownLength+' '+state.unit+' reference.';
+  if(m==='calibrate')text='Mark the '+(state.calDraft.length?'second':'first')+' end of a '+referenceLength()+' '+state.unit+' reference.';
   if(m==='roi')text='Drag a rectangle around the area to scan.';
   if(m==='addPoint')text='Choose a spot on a path, or beyond its tip to extend it.';
   if(m==='addSeedling'){
@@ -2467,7 +2597,7 @@ function toolBanner(){
     else{
       const shoot=part==='shoot';
       text=(shoot?'2 of 3':'3 of 3')+' · Mark the '+part+' from seed to tip.';
-      action=state.manualDraft[part].length===1?'No '+part:shoot?'Next':'Finish';
+      action=state.manualDraft[part].length===1?(shoot?'Skip shoot':'Finish without root'):shoot?'Next':'Finish';
     }
   }
   if(m.startsWith('redraw'))text='Tap the '+part+' tip or drag to trace the new path.';
@@ -2482,7 +2612,7 @@ function advance(){
     state.manualStage='root';d.root=[{...d.seed}];state.pointerImg=null;toolBanner();render();return;
   }
   const id=state.nextId++;
-  state.seedlings.push({id,seed:d.seed,shoot:d.shoot.length>1?d.shoot:[],root:d.root.length>1?d.root:[],confidence:0,isManual:true,method:'Manual'});
+  state.seedlings.push({id,seed:d.seed,shoot:cleanPath(d.shoot),root:cleanPath(d.root),confidence:0,isManual:true,method:'Manual'});
   state.selectedId=id;setMode('select');commitHistory('Added seedling #'+state.seedlings.length);
 }
 function selection(){
@@ -2491,7 +2621,7 @@ function selection(){
   if(s){
     put('selectedLabel','#'+(state.seedlings.indexOf(s)+1));
     put('selectedConfBadge',s.isManual?'Manual':s.method||'Classic');
-    put('reviewTrace',s.reviewed?'Checked':needsReview(s)?'Review':'Check');
+    put('reviewTrace',reviewState(s)==='Checked'?'Checked':needsReview(s)?'Review':'Check');
     $('reviewTrace').title=reasons(s).join(' • ')||'Inspect or confirm this trace';
     $('reviewTrace').classList.toggle('attention',needsReview(s));
     visible('reviewHint',needsReview(s)&&state.mode==='select');
@@ -2511,8 +2641,9 @@ function changePath(label){
 function deletePoint(){
   const s=selected(),v=state.selectedVertex;
   if(!v||!s||v.seedlingId!==s.id)return;
-  dropHandle(s,v.part,v.index);updatePart(s,v.part);
-  changePath('Removed '+v.part+' point');
+  const changed=dropHandle(s,v.part,v.index);
+  if(changed){updatePart(s,v.part);changePath('Removed '+v.part+' point')}
+  else{state.selectedVertex=null;commitHistory('Removed '+v.part+' editing handle')}
 }
 function removeSeed(){
   if(!selected())return;
@@ -2541,31 +2672,44 @@ function hitTest(pt,touch=false){
   return best;
 }
 function bend(pt,p,extend=false){
-  let best=null,d=extend?Infinity:10;
-  for(const s of extend?[selected()]:state.seedlings){
+  let best=null,d=extend?22:10;
+  const active=selected();
+  if(extend&&!active)return;
+  for(const s of extend?[active]:state.seedlings){
     for(const part of ['shoot','root']){
       const pts=s[part];
       for(let i=1;i<pts.length;i++){
         const a=imageToScreen(pts[i-1].x,pts[i-1].y),b=imageToScreen(pts[i].x,pts[i].y);
-        const delta=pointToSegmentDist(pt,a,b);
-        if(delta<d){
-          const past=extend && i===pts.length-1 && (pt.x-b.x)*(b.x-a.x)+(pt.y-b.y)*(b.y-a.y)>0;
-          best={s,part,index:past?i+1:i};d=delta;
+        const projection=projectSegment(pt,a,b),delta=dist(pt,projection);
+        let past=false,score=delta;
+        if(extend&&i===pts.length-1&&delta<90){
+          const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+          const forward=(pt.x-b.x)*dx+(pt.y-b.y)*dy;
+          past=forward>0&&forward>=.87*delta*len;
+          if(past)score=delta*.24;
         }
+        if(score<d){best={s,part,index:past?i+1:i,t:projection.t};d=score}
       }
     }
   }
-  if(!best){if(extend){showToast('Draw a shoot or root first.');setMode('select')}return}
-  const {s,part,index}=best;
+  if(!best){if(extend)showToast('Choose a spot on a path or just beyond a tip.');return}
+  const {s,part,index,t}=best,pts=s[part];
+  let handle=index;
   if(s.dense?.[part]){
-    if(index===s[part].length&&index)s[part][index-1].handle=true;
-    if(index<s[part].length){
-      const a=s[part][index-1],b=s[part][index];
-      s[part].splice(index,0,{x:(a.x+b.x)/2,y:(a.y+b.y)/2,handle:true});moveHandle(s,part,index,p);
-    }else s[part].push({...p,handle:true});
-  }else s[part].splice(index,0,p);
+    if(index===pts.length){
+      pts[index-1].handle=true;pts.push({...p,handle:true});
+    }else{
+      const a=pts[index-1],b=pts[index];
+      if(t<=1e-6||t>=1-1e-6){
+        handle=t<.5?index-1:index;
+        if(!handle){showToast('Drag the seed to move both path starts.');return}
+        pts[handle].handle=true;
+      }else pts.splice(index,0,{x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y),handle:true});
+      moveHandle(s,part,handle,p);
+    }
+  }else pts.splice(index,0,p);
   updatePart(s,part);state.selectedId=s.id;changePath('Added '+part+' point');
-  state.selectedVertex={seedlingId:s.id,part,index};selection();render();
+  state.selectedVertex={seedlingId:s.id,part,index:handle};selection();render();
 }
 const inside=p=>p.x>=0&&p.y>=0&&p.x<=state.imgW&&p.y<=state.imgH;
 const bounded=p=>({x:clamp(p.x,0,state.imgW),y:clamp(p.y,0,state.imgH)});
@@ -2575,7 +2719,7 @@ function tap(pt,p){
     if(state.calDraft.length && dist(p,state.calDraft[0])<=1){showToast('Choose two different points.');return}
     state.calDraft.push(p);
     if(state.calDraft.length===2){
-      state.calPoints=state.calDraft;setMode('select');commitHistory('Set ruler to '+state.knownLength+' '+state.unit);showToast('Scale calibrated');
+      state.calPoints=state.calDraft;state.sharedScale=null;state.scaleSource='manual';setMode('select');commitHistory('Set ruler to '+referenceLength()+' '+state.unit);showToast('Scale calibrated');
     }else{toolBanner();render()}
   }else if(state.mode==='addSeedling'){
     const d=state.manualDraft;
@@ -2587,20 +2731,25 @@ function tap(pt,p){
 function cancelGesture(){
   const dt=state.dragTarget;
   if(dt?.moved&&dt.before)Object.assign(state,JSON.parse(dt.before));
-  if(dt?.type==='draw')state.manualDraft[state.manualStage]=[{...state.manualDraft.seed}];
-  state.dragTarget=null;state.roiDraft=null;state.pointerImg=null;render();
+  if(dt?.moved&&dt.type==='pan')Object.assign(state,{offsetX:dt.x,offsetY:dt.y,fit:dt.fit});
+  if(dt?.type==='draw'&&state.manualDraft?.seed)state.manualDraft[state.manualStage]=[{...state.manualDraft.seed}];
+  state.dragTarget=null;state.roiDraft=null;state.pointerImg=null;
+  if(dt){selection();render()}
 }
 canvas.onpointerdown=e=>{
   if(!state.img||busy||e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
   const pt=getCanvasPoint(e),p=screenToImage(pt.x,pt.y);
   pointers.set(e.pointerId,pt);
-  if(pointers.size>=2){
-    cancelGesture();const [a,b]=pointers.values();
-    pinch={distance:Math.max(10,dist(a,b)),scale:state.scale,p:screenToImage((a.x+b.x)/2,(a.y+b.y)/2)};return;
+  if(pinch)return;
+  if(pointers.size===2){
+    cancelGesture();
+    const ids=[...pointers.keys()],[a,b]=ids.map(id=>pointers.get(id));
+    pinch={ids,distance:Math.max(10,dist(a,b)),scale:state.scale,p:screenToImage((a.x+b.x)/2,(a.y+b.y)/2)};
+    return;
   }
   state.pointerImg=bounded(p);
-  const m=state.mode,dt=state.dragTarget={type:'tap',pt,p};
+  const m=state.mode,dt=state.dragTarget={type:'tap',pointerId:e.pointerId,pt,p};
   if(m==='roi'){dt.type='roi';dt.p=bounded(p)}
   else if(m.startsWith('redraw')){
     if(!inside(p)){state.dragTarget=null;return}
@@ -2611,69 +2760,99 @@ canvas.onpointerdown=e=>{
     if(hit){
       Object.assign(dt,hit,{before:snapshot()});
       if(hit.id)state.selectedId=hit.id;
-      if(['shoot','root'].includes(hit.type))state.selectedVertex={seedlingId:hit.id,part:hit.type,index:hit.index};
-    }else Object.assign(dt,{type:'pan',x:state.offsetX,y:state.offsetY});
+      const s=selected();
+      if(['shoot','root'].includes(hit.type)){
+        state.selectedVertex={seedlingId:hit.id,part:hit.type,index:hit.index};
+        dt.base=handleBase(s,hit.type,hit.index);
+      }else if(hit.type==='seed'){
+        dt.anchor=s.seed;
+        dt.bases=Object.fromEntries(['root','shoot'].filter(k=>s[k].length).map(k=>[k,handleBase(s,k,0)]));
+      }else if(hit.type==='cal')dt.anchor=state.calPoints[hit.index];
+    }else Object.assign(dt,{type:'pan',x:state.offsetX,y:state.offsetY,fit:state.fit});
     canvas.style.cursor='grabbing';
   }
   render();
 };
 canvas.onpointermove=e=>{
   if(!state.img)return;
-  const pt=getCanvasPoint(e),p=bounded(screenToImage(pt.x,pt.y));
+  const pt=getCanvasPoint(e),raw=screenToImage(pt.x,pt.y),p=bounded(raw);
   if(pointers.has(e.pointerId))pointers.set(e.pointerId,pt);
   if(pinch){
-    if(pointers.size>=2){const [a,b]=pointers.values();zoom(pinch.scale*dist(a,b)/pinch.distance,(a.x+b.x)/2,(a.y+b.y)/2,pinch.p)}
+    const [a,b]=pinch.ids.map(id=>pointers.get(id));
+    if(!pinch.inactive&&a&&b&&pinch.ids.includes(e.pointerId))zoom(pinch.scale*dist(a,b)/pinch.distance,(a.x+b.x)/2,(a.y+b.y)/2,pinch.p);
     return;
   }
-  state.pointerImg=p;
   const dt=state.dragTarget;
+  if(dt&&dt.pointerId!==e.pointerId)return;
+  state.pointerImg=p;
   if(!dt){
     if(state.mode==='select')canvas.style.cursor=hitTest(pt)?'grab':'default';
     if(state.manualDraft||state.calDraft.length)render();return;
   }
   if(!dt.moved&&dist(pt,dt.pt)<2)return;
   dt.moved=true;
+  const shift=anchor=>bounded({x:anchor.x+(raw.x-dt.p.x),y:anchor.y+(raw.y-dt.p.y)});
   switch(dt.type){
     case 'pan':state.fit=false;state.offsetX=dt.x+pt.x-dt.pt.x;state.offsetY=dt.y+pt.y-dt.pt.y;break;
     case 'draw':{
       const a=state.manualDraft[state.manualStage];if(dist(p,a[a.length-1])>=4/state.scale)a.push(p);break;
     }
     case 'roi':state.roiDraft={x:Math.min(dt.p.x,p.x),y:Math.min(dt.p.y,p.y),w:Math.abs(dt.p.x-p.x),h:Math.abs(dt.p.y-p.y)};break;
-    case 'cal':if(dist(p,state.calPoints[1-dt.index])>1)state.calPoints[dt.index]=p;break;
-    case 'seed':{
-      const s=selected();s.seed=p;for(const k of ['root','shoot'])if(s[k].length)moveHandle(s,k,0,p);break;
+    case 'cal':{
+      const point=shift(dt.anchor);
+      if(dist(point,state.calPoints[1-dt.index])>1)state.calPoints[dt.index]=point;
+      break;
     }
-    case 'shoot':case 'root':moveHandle(selected(),dt.type,dt.index,p);break;
+    case 'seed':{
+      const s=selected();s.seed=shift(dt.anchor);
+      for(const [part,base] of Object.entries(dt.bases))moveHandle(s,part,0,shift(base.points[0]),base);
+      break;
+    }
+    case 'shoot':case 'root':moveHandle(selected(),dt.type,dt.index,shift(dt.base.points[dt.index-dt.base.start]),dt.base);break;
   }
   render();
 };
-canvas.onpointercancel=e=>{pointers.delete(e.pointerId);pinch=null;cancelGesture()};
-canvas.onpointerup=e=>{
+function releasePointer(e,cancelled){
+  if(!pointers.has(e.pointerId))return;
+  const active=state.dragTarget;
+  if(!cancelled&&!pinch&&active?.pointerId===e.pointerId)canvas.onpointermove(e);
   pointers.delete(e.pointerId);
-  if(pinch){if(!pointers.size)pinch=null;return}
-  const dt=state.dragTarget;state.dragTarget=null;
-  if(!dt)return;
+  if(pinch){
+    if(pinch.ids.includes(e.pointerId))pinch.inactive=true;
+    if(!pointers.size)pinch=null;
+    return;
+  }
+  const dt=state.dragTarget;
+  if(!dt||dt.pointerId!==e.pointerId)return;
+  if(cancelled){cancelGesture();return}
+  state.dragTarget=null;
   const pt=getCanvasPoint(e),p=screenToImage(pt.x,pt.y);
   if(dt.type==='tap')tap(pt,p);
   else if(dt.type==='draw'){
     const part=state.manualStage,a=state.manualDraft[part];
     if(dt.moved)a.push(bounded(p));
     updatePart(selected(),part,true);
-    const cleaned=a.filter((p,i)=>!i||dist(a[i-1],p)>.001);
-    selected()[part]=cleaned.length>1?markHandles(cleaned,Math.max(.5,2/state.scale)):[];
+    selected()[part]=markHandles(cleanPath(a),Math.max(.5,2/state.scale));
     selected().dense??={};selected().dense[part]=true;
     changePath('Redrew '+part);
   }else if(dt.type==='roi'){
-    if(state.roiDraft?.w>2&&state.roiDraft.h>2){state.roi=state.roiDraft;setMode('select');commitHistory('Set scan area')}
-    else{state.roiDraft=null;showToast('Drag a larger rectangle.')}
+    const box=state.roiDraft,size=box&&analysisSize(box);
+    if(box?.w>2&&box.h>2&&(state.tracer==='classic'||Math.min(size.w,size.h)>=12)){
+      state.roi=box;setMode('select');commitHistory('Set scan area');
+    }else{state.roiDraft=null;showToast('Drag a larger rectangle.')}
   }else if(dt.type==='pan'){
     if(!dt.moved&&state.mode==='select')state.selectedId=null;
-  }else if(dt.moved){
-    if(dt.type!=='cal'){updatePart(selected(),dt.type);selected().isManual=true;}commitHistory(dt.type==='cal'?'Adjusted ruler':'Moved '+dt.type+' point');
+  }else if(dt.moved&&snapshot()!==dt.before){
+    if(dt.type==='cal')state.scaleSource='manual';
+    else{updatePart(selected(),dt.type);selected().isManual=true}
+    commitHistory(dt.type==='cal'?'Adjusted ruler':'Moved '+dt.type+' point');
   }
   if(['select','pan'].includes(state.mode))canvas.style.cursor=state.mode==='pan'?'grab':'default';
   selection();render();
-};
+}
+canvas.onpointercancel=e=>releasePointer(e,true);
+canvas.onlostpointercapture=e=>releasePointer(e,true);
+canvas.onpointerup=e=>releasePointer(e,false);
 canvas.ondblclick=e=>{
   if(!state.img||state.mode!=='select')return;
   const pt=getCanvasPoint(e),p=screenToImage(pt.x,pt.y);
@@ -2696,11 +2875,12 @@ function rows(sample=sampleNameInput.value){
   return state.seedlings.map((s,i)=>{
     const a=measure(s,'shoot'),b=measure(s,'root');
     return {Sample:sample.trim()||current()?.filename||'Sample',Seedling_ID:i+1,
-      Shoot_Length:a==null?null:+formatLength(a),Root_Length:b==null?null:+formatLength(b),
-      Total_Length:a==null||b==null?null:+formatLength(a+b),Unit:unit(),
-      Confidence_Pct:s.isManual||s.method==='Enhanced'?null:s.confidence,Source:s.isManual?'Manual':'Auto',
+      Shoot_Length:a==null?null:rawLength(a),Root_Length:b==null?null:rawLength(b),
+      Total_Length:a==null||b==null?null:rawLength(a+b),Unit:unit(),
+      Quality_Score:s.isManual?null:s.confidence,Source:s.isManual?'Manual':'Auto',
       Trace_ID:s.id,Method:s.method||'Classic',Shoot_Status:partStatus(s,'shoot'),Root_Status:partStatus(s,'root'),
-      Review:reviewState(s),Flags:reasons(s).join(' / '),Scale:getPxPerUnit()?'Calibrated':'Pixels'};
+      Review:reviewState(s),Flags:reasons(s).join(' / '),Scale:getPxPerUnit()?'Calibrated':'Pixels',
+      Scale_Source:scaleProvenance(),Pixels_Per_mm:getPxPerUnit()?getPxPerUnit()/mmPerUnit():null};
   });
 }
 function filtered(){
@@ -2730,10 +2910,11 @@ function updateUI(){
   for(const id of ['btnPrevImg','btnNextImg'])$(id).disabled=state.queue.length<2;
   for(const id of ['btnRotate','btnFloatZoomIn','btnFloatZoomOut','btnFloatFit','zoomLabel','btnSaveProject','export'])$(id).disabled=!loaded;
   $('btnUndo').disabled=state.undoIndex<=0;$('btnRedo').disabled=state.undoIndex>=state.undoStack.length-1;
-  $('knownLengthInput').value=state.knownLength;$('unitSelect').value=state.unit;
-  put('scaleStatusBadge',ppu?(+ppu.toPrecision(4))+' px/'+state.unit:'Pixels (px)');
+  referenceInput();
+  put('scaleStatusBadge',ppu?(state.sharedScale?'Shared · ':'')+(+ppu.toPrecision(4))+' px/'+state.unit:'Pixels (px)');
+  $('scaleStatusBadge').title=scaleProvenance();
   $('scaleStatusBadge').classList.toggle('set',!!ppu);
-  visible('fitTicks',!!ppu);visible('clearScale',!!ppu);visible('btnClearRoi',!!state.roi);
+  visible('fitTicks',!!ppu&&state.calPoints.length===2);visible('clearScale',!!ppu);visible('btnClearRoi',!!state.roi);
   $('modeRoi').querySelector('span').textContent=state.roi?'Edit area':'Set scan area';
   put('seedlingCountBadge',numberLabel(n));
   const shoots=state.seedlings.map(s=>measure(s,'shoot'));
@@ -2770,17 +2951,28 @@ function resetFilter(){state.searchQuery='';$('tableSearch').value='';tab(true)}
 on('btnClearAll',()=>ask('Clear measurements?','This removes all traces from the current photo. The ruler and scan area stay in place.','Clear all',()=>{
   state.seedlings=[];selectId(null);commitHistory('Cleared all seedlings');
 }));
-on('clearScale',()=>{state.calPoints=[];setMode('select');commitHistory('Removed ruler')});
+on('clearScale',()=>{state.calPoints=[];state.scaleSource=null;state.sharedScale=null;setMode('select');commitHistory('Removed ruler')});
 on('btnClearRoi',()=>{state.roi=null;setMode('select');commitHistory('Removed scan area')});
+function referenceInput(){
+  const input=$('knownLengthInput'),length=referenceLength(),factor=mmPerUnit();
+  // Retain an already-stored legacy reference even if it is outside today's entry limits.
+  input.min=Math.min(length,minReferenceMm/factor);
+  input.max=Math.max(length,maxReferenceMm/factor);
+  input.value=length;
+  $('unitSelect').value=state.unit;
+}
 $('knownLengthInput').onchange=e=>{
-  const value=e.target.valueAsNumber;
-  if(!e.target.checkValidity()||!Number.isFinite(value)||value<=0){e.target.value=state.knownLength;showToast('Use a positive reference length.');return}
-  state.knownLength=value;toolBanner();commitHistory('Changed reference length');
+  const value=mmFromUnit(e.target.valueAsNumber,state.unit);
+  if(!e.target.checkValidity()||!Number.isFinite(value)||value<minReferenceMm||value>maxReferenceMm){
+    referenceInput();showToast('Use a reference length between '+minReferenceMm/mmPerUnit()+' and '+maxReferenceMm/mmPerUnit()+' '+state.unit+'.');return;
+  }
+  state.referenceMm=value;
+  if(state.calPoints.length===2&&state.scaleSource==='ticks')state.scaleSource='manual';
+  toolBanner();commitHistory('Changed reference length');
 };
 $('unitSelect').onchange=e=>{
   if(e.target.value===state.unit)return;
-  state.unit=e.target.value;state.knownLength=+(state.knownLength*(state.unit==='mm'?10:.1)).toPrecision(12);
-  $('knownLengthInput').value=state.knownLength;toolBanner();commitHistory('Converted scale to '+state.unit);
+  state.unit=e.target.value;referenceInput();toolBanner();commitHistory('Converted scale to '+state.unit);
 };
 const defaults={tracer:'enhanced',bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true};
 function configure(options={}){
@@ -2850,19 +3042,30 @@ async function itemFor(data,name,{snap=null,demo=false,restore=false}={}){
   if(key){
     const saved=safeStorageGet(key)||safeStorageGet(key.replace('seedlingscan:5:','seedlingscan:4:'));
     if(saved)try{
-      const o=JSON.parse(saved);snap=validate(o.state);name=typeof o.name==='string'?o.name:name;restored=true;
+      const o=JSON.parse(saved);snap=validate(o.state,img.width,img.height);name=typeof o.name==='string'?o.name:name;restored=true;
     }catch{}
   }
+  if(snap&&!restored)snap=validate(snap,img.width,img.height);
   const str=JSON.stringify(snap||blank());
   return {data,name,filename,demo,key,snap:str,restored,width:img.width,height:img.height,thumb:c.toDataURL('image/jpeg',.78),undoStack:[str],undoIndex:0,log:[],count:snap?.seedlings.length??null};
 }
-async function activate(i){
-  const item=state.queue[i];if(!item)return;
+async function preparePhoto(item){
   const im=await decode(item.data);
+  const data=JSON.parse(item.snap);
+  return {im,data,oriented:orient(im,data.turns)};
+}
+function activatePrepared(i,{im,data,oriented}){
+  const item=state.queue[i];
+  cancelGesture();
   state.queueIndex=i;state.base=im;sampleNameInput.value=item.name;
   state.undoStack=item.undoStack;state.undoIndex=item.undoIndex;state.historyLog=item.log;
-  resetFilter();applySnapshot(item.snap,true);
+  Object.assign(state,data,oriented,{selectedId:null,fit:true});
+  resetFilter();setMode('select');updateUI();fitImageToCanvas();
   put('status',item.demo?'Illustrated demo · Example measurements':item.restored?'Restored local edits':item.key?'':'Save project to keep these edits');
+}
+async function activate(i){
+  const item=state.queue[i];
+  if(item)activatePrepared(i,await preparePhoto(item));
 }
 function loading(title){
   busy=true;dialog(title,'<progress id="progress"></progress><p id="progressDetail">Working on this device…</p>');
@@ -2928,12 +3131,26 @@ function photos(){
     const i=+b.dataset.remove;
     ask('Remove photo?','Remove “'+(state.queue[i].name||'Sample')+'” and its history from the queue? Saved project files are unchanged.','Remove',async()=>{
       const active=state.queueIndex;
+      if(active===i&&state.queue.length>1){
+        const replacement=state.queue[i+1]||state.queue[i-1];
+        loading('Opening next photo');
+        try{
+          const prepared=await preparePhoto(replacement);
+          state.queue.splice(i,1);
+          view('editor');activatePrepared(Math.min(i,state.queue.length-1),prepared);
+        }catch{showToast('Unable to open the next photo. Both photos are still in the queue.')}
+        finally{done()}
+        return;
+      }
+      cancelGesture();
       state.queue.splice(i,1);
       if(!state.queue.length){
-        Object.assign(state,blank(),{base:null,img:null,queueIndex:-1,historyLog:[],undoStack:[],undoIndex:-1,selectedId:null,scale:1});
+        Object.assign(state,blank(),{base:null,img:null,imgW:0,imgH:0,queueIndex:-1,historyLog:[],undoStack:[],undoIndex:-1,selectedId:null,scale:1,offsetX:0,offsetY:0,fit:true});
         resetFilter();setMode('select');put('status','');zoomLabel();updateUI();view('editor');
-      }else if(active===i)await switchTo(Math.min(i,state.queue.length-1));
-      else{if(active>i)state.queueIndex--;updateUI();photos()}
+      }else{
+        if(active>i)state.queueIndex--;
+        updateUI();photos();
+      }
     });
   });
   if(n>1)on('btnBatchAll',batchDialog);
@@ -2941,32 +3158,45 @@ function photos(){
 on('photos',photos);on('navLabel',photos);
 function batchDialog(){
   const ref=getPxPerUnit()&&!current()?.demo;
-  ask('Batch detection','Photos with no traces will use the current detection settings. Each photo keeps its own scale. Uncalibrated lengths are exported in pixels.','Run batch',()=>runBatch(!!$('share')?.checked),
-    ref?'<label><input type="checkbox" id="share">Use the current ruler for uncalibrated photos with matching dimensions. Only select this if their image scales match.</label>':'');
+  ask('Batch detection','Photos with no traces will use the current detection settings. Uncalibrated lengths are exported in pixels.','Run batch',()=>runBatch(!!$('share')?.checked),
+    ref?'<label><input type="checkbox" id="share">I confirm that the matching-size photos have the same image scale and ruler plane. Use this photo’s scale for their uncalibrated measurements.</label>':'');
 }
 async function runBatch(share){
-  const origin=state.queueIndex,cal=JSON.parse(snapshot()),width=state.imgW,height=state.imgH,allRows=[];
-  let skipped=0;
+  const origin=state.queueIndex,width=state.imgW,height=state.imgH,allRows=[];
+  const pxPerMm=getPxPerUnit()/mmPerUnit();
+  const source=sampleNameInput.value.trim()||current()?.filename||'Reference photo';
+  const failures=[];
+  let empty=0,cancelled=false;
   loading('Analyzing photos');$('progress').max=state.queue.length;
   try{
     for(const [i,it] of state.queue.entries()){
       if(it.demo)continue;
       put('progressDetail',it.name);$('progress').value=i;await frame();
-      await activate(i);
-      if(share&&!getPxPerUnit()&&width===state.imgW&&height===state.imgH){
-        state.calPoints=cal.calPoints.map(p=>({...p}));state.knownLength=cal.knownLength;state.unit=cal.unit;commitHistory('Applied shared ruler');
+      try{
+        await activate(i);
+        if(!state.seedlings.length)await runAutoDetect(true);
+        if(share&&pxPerMm>0&&!getPxPerUnit()&&width===state.imgW&&height===state.imgH){
+          state.sharedScale={pxPerMm,source};state.scaleSource=null;commitHistory('Applied shared scale');
+        }
+        it.count=state.seedlings.length;
+        if(!it.count)empty++;
+        for(const row of rows())allRows.push(row);
+      }catch(err){
+        if(err.code==='SCAN_CANCELLED'){cancelled=true;break}
+        failures.push(it.name||it.filename||'Photo '+(i+1));
       }
-      if(!state.seedlings.length)await runAutoDetect(true);
-      it.count=state.seedlings.length;
-      if(!it.count)skipped++;
-      allRows.push(...rows());$('progress').value=i+1;
+      $('progress').value=i+1;
     }
     if(allRows.length)csv(allRows,'seedlingscan_batch.csv');
-    showToast(numberLabel(allRows.length)+' measured.'+(skipped?' No traces in '+skipped+' photo(s).':''));
-  }catch{showToast('Batch stopped. Review the remaining photos.')}
-  finally{try{await activate(origin)}finally{done()}}
+  }finally{
+    try{await activate(origin)}catch{failures.push('original photo')}
+    finally{done()}
+  }
+  if(failures.length){
+    dialog('Batch results','<p>'+esc(numberLabel(allRows.length))+' exported'+(cancelled?' before canceling':'')+'. The following photos could not be completed.</p><ul>'+
+      failures.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>');
+  }else showToast(numberLabel(allRows.length)+(cancelled?' exported before canceling.':' measured.')+(empty?' No traces in '+empty+' photo(s).':''));
 }
-
 // Synthetic demonstration with a visible reference line and no external assets.
 async function demo(){
   if(busy)return;loading('Preparing demo');
@@ -2999,7 +3229,7 @@ async function demo(){
     stroke('M450 815h300M450 803v24M750 803v24','#aebfb7',4);
     for(let i=1;i<10;i++)stroke('M'+(450+i*30)+' 815v9','#aebfb7',2);
     g.fillStyle='#c8d9cf';g.font="bold 20px 'DM Sans',sans-serif";g.fillText('DEMO',36,852);
-    const data={...blank(),calPoints:[{x:450,y:815},{x:510,y:815}],knownLength:10,unit:'mm'};
+    const data={...blank(),calPoints:[{x:450,y:815},{x:510,y:815}],scaleSource:'demo'};
     const item=await itemFor(c.toDataURL(),'Demo · Six seedlings',{snap:data,demo:true});
     state.queue.push(item);view('editor');await activate(state.queue.length-1);
     const opts=settings();configure();try{await runAutoDetect(true)}finally{configure(opts)};
@@ -3009,13 +3239,18 @@ on('demo',demo);
 
 
 // Portable files. Use explicit text cells for names in the Excel workbook.
-function safeCell(s){
-  const text=String(s??'').replace(/[\r\n\t]/g,' ');
-  return /^[\s]*[=+\-@]/.test(text)?"'"+text:text;
+function spreadsheetText(value){
+  const text=String(value??'');
+  return /^\s*[=+\-@＝＋－＠]/u.test(text)?"'"+text:text;
+}
+function safeCell(value){
+  return spreadsheetText(String(value??'').replace(/[\r\n\t]/g,' '));
 }
 function csv(data,name){
-  const cell=v=>{const text=safeCell(v);return /[",]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
-  const text=[Object.keys(data[0]).join(','),...data.map(r=>Object.values(r).map(cell).join(','))].join('\r\n');
+  if(!data.length)return;
+  const cell=value=>typeof value==='number'?(Number.isFinite(value)?String(value):''):value==null?'':'"'+spreadsheetText(value).replace(/"/g,'""')+'"';
+  const headers=Object.keys(data[0]);
+  const text=[headers.map(cell).join(','),...data.map(row=>headers.map(key=>cell(row[key])).join(','))].join('\r\n');
   downloadBlob(new Blob(['\ufeff',text],{type:'text/csv;charset=utf-8'}),name);
 }
 function json(data,name){downloadBlob(new Blob([JSON.stringify(data)],{type:'application/json'}),name)}
@@ -3043,33 +3278,41 @@ function zip(files){
 function excel(data,name){
   const ss='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006';
   const link=(kind,target)=>'<Relationships xmlns="'+pkg+'/relationships"><Relationship Id="rId1" Type="'+rel+'/'+kind+'" Target="'+target+'"/></Relationships>';
-  const cells=[Object.keys(data[0]),...data.map(Object.values)].map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{
+  const headers=Object.keys(data[0]);
+  const cells=[headers,...data.map(Object.values)].map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{
     const start='<c r="'+String.fromCharCode(65+j)+(i+1)+'"';
     if(v==null)return start+'/>';
-    if(typeof v==='number')return start+'><v>'+v+'</v></c>';
-    return start+' t="inlineStr"><is><t>'+esc(v).replace(/[\x00-\x08\x0B-\x1F]/g,'')+'</t></is></c>';
+    if(typeof v==='number')return Number.isFinite(v)?start+'><v>'+v+'</v></c>':start+'/>';
+    const value=String(v).replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'\uFFFD');
+    return start+' t="inlineStr"><is><t xml:space="preserve">'+esc(value)+'</t></is></c>';
   }).join('')+'</row>').join('');
   const file=zip({
     '[Content_Types].xml':'<Types xmlns="'+pkg+'/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     '_rels/.rels':link('officeDocument','xl/workbook.xml'),
     'xl/workbook.xml':'<workbook xmlns="'+ss+'" xmlns:r="'+rel+'"><sheets><sheet name="Measurements" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels':link('worksheet','worksheets/sheet1.xml'),
-    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="13" width="18" customWidth="1"/><col min="14" max="14" width="44" customWidth="1"/><col min="15" max="15" width="18" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A1:O'+(data.length+1)+'"/></worksheet>'
+    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="13" width="18" customWidth="1"/><col min="14" max="14" width="44" customWidth="1"/><col min="15" max="'+headers.length+'" width="22" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+headers.length)+(data.length+1)+'"/></worksheet>'
   });
   downloadBlob(file,name);
 }
 function annotated(){
-  const c=document.createElement('canvas'),name=safeFilename()+'_annotated.png';c.width=state.imgW;c.height=state.imgH;
+  const c=document.createElement('canvas'),name=safeFilename()+'_annotated.png';
   try{
-    render(c.getContext('2d'),true);
-    c.toBlob(blob=>{if(blob)downloadBlob(blob,name);else showToast('The photo is too large to export.')},'image/png');
-  }catch{showToast('Could not create the annotated image.')}
+    c.width=state.imgW;c.height=state.imgH;
+    const g=c.getContext('2d');
+    if(!g)throw Error('Export canvas unavailable');
+    render(g,true);
+    c.toBlob(blob=>{
+      c.width=c.height=1;
+      if(blob)downloadBlob(blob,name);else showToast('The photo is too large to export.');
+    },'image/png');
+  }catch{c.width=c.height=1;showToast('Could not create the annotated image.')}
 }
 on('export',()=>{
   const data=rows(),name=safeFilename()+'_measurements';
   const btn=(suffix,label,filetype,image=false)=>'<button class="wide" id="btnExport'+suffix+'" '+(!image&&!data.length?'disabled':'')+'>'+icon(image?'photos':suffix==='Json'?'file':'table')+label+'<small>'+filetype+'</small></button>';
   dialog('Export','<p>'+esc(sampleNameInput.value||'Current photo')+' · '+numberLabel(data.length)+' · '+unit()+'</p>'+btn('Csv','Spreadsheet','CSV')+btn('Xlsx','Excel workbook','XLSX')+btn('Json','Measurement data','JSON')+btn('Img','Annotated photo','PNG',true)+'<small>Exports include every measurement in the current photo. Save a project to reopen editable traces.</small>');
-  const actions={Csv:()=>csv(data,name+'.csv'),Xlsx:()=>excel(data,name+'.xlsx'),Json:()=>json({sample:sampleNameInput.value,unit:unit(),seedlings:data},name+'.json'),Img:annotated};
+  const actions={Csv:()=>csv(data,name+'.csv'),Xlsx:()=>excel(data,name+'.xlsx'),Json:()=>json({sample:sampleNameInput.value,unit:unit(),scale:{source:scaleProvenance(),pxPerMm:getPxPerUnit()?getPxPerUnit()/mmPerUnit():null},seedlings:data},name+'.json'),Img:annotated};
   for(const [id,fn] of Object.entries(actions))on('btnExport'+id,()=>{closeDialog();fn()});
 });
 async function copyData(numbers){
@@ -3089,7 +3332,7 @@ on('btnSaveProject',()=>{
   if(state.manualDraft?.seed||state.calDraft.length||state.dragTarget){
     showToast('Finish or cancel the current drawing before saving.');return;
   }
-  const items=state.queue.map(it=>({sample:it.name,image:it.data,state:JSON.parse(it.snap),demo:it.demo}));
+  const items=state.queue.map(it=>({sample:it.name,filename:it.filename,image:it.data,state:JSON.parse(it.snap),demo:it.demo}));
   json({app:'SeedlingScan',version:5,active:state.queueIndex,settings:settings(),photos:items},(items.length>1?'SeedlingScan_'+items.length+'_photos':safeFilename())+'.seedlingscan.json');
   showToast('Project download started · '+items.length+' photo'+(items.length===1?'':'s'));
 });
@@ -3105,12 +3348,16 @@ $('projectInput').onchange=async e=>{
     const items=[];
     for(const p of list){
       const name=typeof p.sample==='string'?p.sample.slice(0,180):'Sample';
-      items.push(await itemFor(p.image,name,{snap:validate(p.state),demo:!!p.demo}));
+      if(!p.state)throw Error('Missing photo state');
+      const item=await itemFor(p.image,name,{snap:p.state,demo:!!p.demo});
+      item.filename=typeof p.filename==='string'&&p.filename.trim()?p.filename.slice(0,180):name||'Sample';
+      items.push(item);
     }
-    const pos=state.queue.length;
+    const pos=state.queue.length,active=Number.isInteger(o.active)&&o.active>=0&&o.active<items.length?o.active:0;
+    const prepared=await preparePhoto(items[active]);
     state.queue.push(...items);
     configure(o.version===3?{bgMode:o.bgMode}:o.settings||{});
-    view('editor');await activate(pos+(Number.isInteger(o.active)&&o.active>=0&&o.active<items.length?o.active:0));
+    view('editor');activatePrepared(pos+active,prepared);
     showToast(pos?'Project added to Photos':'Project opened');
   }catch{showToast('Unable to open this project. Choose a SeedlingScan project with embedded photos.')}
   finally{done()}
@@ -3118,66 +3365,85 @@ $('projectInput').onchange=async e=>{
 
 // Detect a meeting of two drawn centerlines. This is only a suggestion for a
 // manual decision. The displayed pair is the exact geometry committed on approval.
+function projectSegment(p,a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;
+  const t=l?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/l,0,1):0;
+  return {x:a.x+t*dx,y:a.y+t*dy,t};
+}
+function closestSegments(a,b,c,d){
+  const ux=b.x-a.x,uy=b.y-a.y,vx=d.x-c.x,vy=d.y-c.y,det=ux*vy-uy*vx;
+  if(Math.abs(det)>1e-10*Math.max(1,Math.hypot(ux,uy)*Math.hypot(vx,vy))){
+    const s=((c.x-a.x)*vy-(c.y-a.y)*vx)/det,t=((c.x-a.x)*uy-(c.y-a.y)*ux)/det;
+    if(s>=0&&s<=1&&t>=0&&t<=1){
+      const p={x:a.x+s*ux,y:a.y+s*uy};
+      return {onA:p,onB:p,distance:0};
+    }
+  }
+  let best=null;
+  for(const [onA,onB] of [[a,projectSegment(a,c,d)],[b,projectSegment(b,c,d)],[projectSegment(c,a,b),c],[projectSegment(d,a,b),d]]){
+    const distance=dist(onA,onB);
+    if(!best||distance<best.distance)best={onA,onB,distance};
+  }
+  return best;
+}
 function swapChoices(seed){
   const p=seed.root;
   if(p.length<2)return [];
-  const bin=Math.max(8,Math.min(48,Math.max(state.imgW,state.imgH)/95));
-  const reach=Math.max(2,Math.min(8,bin*.24));
+  const bin=Math.max(8,Math.min(48,Math.max(state.imgW,state.imgH)/95)),reach=Math.max(2,Math.min(8,bin*.24));
   const cells=new Map();
   function forCells(a,b,cb){
-    const dx=b.x-a.x,dy=b.y-a.y,steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/bin)||1;
-    if(steps>10000)return;
+    const dx=b.x-a.x,dy=b.y-a.y,steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*2/bin)||1;
     for(let k=0;k<=steps;k++)cb(Math.floor((a.x+k*dx/steps)/bin),Math.floor((a.y+k*dy/steps)/bin));
   }
-  const key=(x,y)=>x+100000*y;
+  const key=(x,y)=>x+','+y;
   for(let i=1;i<p.length;i++)forCells(p[i-1],p[i],(x,y)=>{
-    const t=key(x,y);if(!cells.has(t))cells.set(t,[]);const list=cells.get(t);
-    if(list.at(-1)!==i)list.push(i);
+    const t=key(x,y);if(!cells.has(t))cells.set(t,[]);
+    const list=cells.get(t);if(list.at(-1)!==i)list.push(i);
   });
   const result=[];
   for(const other of state.seedlings){
     const q=other.root;if(other===seed||q.length<2)continue;
-    let choice=null;
+    const choices=[];
     for(let j=1;j<q.length;j++){
       const c=q[j-1],d=q[j],tested=new Set();
       forCells(c,d,(x,y)=>{
         for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const i of cells.get(key(x+dx,y+dy))||[]){
           if(tested.has(i))continue;
           tested.add(i);
-          const a=p[i-1],b=p[i],u=b.x-a.x,v=b.y-a.y,m=d.x-c.x,n=d.y-c.y,det=u*n-v*m;
-          let join=null,distance=Infinity;
-          if(Math.abs(det)>1e-7){
-            const r=((c.x-a.x)*n-(c.y-a.y)*m)/det,s=((c.x-a.x)*v-(c.y-a.y)*u)/det;
-            if(r>=0&&r<=1&&s>=0&&s<=1){join={x:a.x+r*u,y:a.y+r*v};distance=0}
-          }
-          if(!join&&dist(b,d)<=reach){
-            join={x:(b.x+d.x)/2,y:(b.y+d.y)/2};distance=dist(b,d);
-          }
-          if(!join||[p[0],q[0],p.at(-1),q.at(-1)].some(o=>dist(o,join)<reach*2))continue;
+          const {onA,onB,distance}=closestSegments(p[i-1],p[i],c,d);
+          if(distance>reach)continue;
+          const join={x:(onA.x+onB.x)/2,y:(onA.y+onB.y)/2};
+          if([p[0],q[0],p.at(-1),q.at(-1)].some(o=>dist(o,join)<reach*2))continue;
           const score=distance+.001*(Math.abs(.5-i/p.length)+Math.abs(.5-j/q.length));
-          if(!choice||score<choice.score)choice={i,j,join,distance,score};
+          const duplicate=choices.findIndex(o=>dist(o.join,join)<reach*2);
+          if(duplicate<0)choices.push({i,j,join,onA,onB,distance,score,other});
+          else if(score<choices[duplicate].score)choices[duplicate]={i,j,join,onA,onB,distance,score,other};
         }
       });
     }
-    if(choice)result.push({...choice,other});
+    for(const choice of choices.sort((a,b)=>a.score-b.score).slice(0,3))result.push(choice);
   }
   return result.sort((a,b)=>a.score-b.score);
 }
 function previewSwap(s,item){
-  const {i,j,join,other,distance}=item;
+  const {i,j,join,other,distance,onA,onB}=item;
   const label=a=>'#'+(state.seedlings.indexOf(a)+1);
-  const combine=(a,b,i,j)=>{
-    const first=a.root.slice(0,i),last=b.root.slice(j);
-    while(first.length>1&&dist(first.at(-1),join)<.1)first.pop();
-    while(last.length>1&&dist(last[0],join)<.1)last.shift();
-    return [...first,{...join,handle:true},...last].map((p,k)=>k&&(!a.dense?.root||!b.dense?.root)?{...p,handle:true}:{...p});
+  const combine=(a,b,i,j,start,end)=>{
+    const points=[...a.root.slice(0,i),{...start,handle:true},{...end,handle:true},...b.root.slice(j)];
+    const merged=[];
+    for(const p of points){
+      const last=merged.at(-1);
+      if(last&&dist(last,p)<1e-8){if(p.handle)last.handle=true}
+      else merged.push({...p});
+    }
+    return markHandles(merged,1.5);
   };
-  const a=combine(s,other,i,j),b=combine(other,s,j,i);
+  const a=combine(s,other,i,j,onA,onB),b=combine(other,s,j,i,onB,onA);
   dialog('Preview root swap','<p>Only the portions beyond the meeting point will switch. Check both paths in the preview.</p>'+
     '<canvas id="swapView" width="780" height="500" aria-label="Proposed paths after switching root tips"></canvas>'+
     '<div class="inspectLine"><b>Blue '+label(s)+'</b><span>'+formatLength(polylineLengthPx(a))+' '+unit()+'</span>'+
     '<b>Gold '+label(other)+'</b><span>'+formatLength(polylineLengthPx(b))+' '+unit()+'</span></div>'+
-    '<small>'+(distance>.2?'The lines are '+distance.toFixed(1)+' px apart. The preview joins them at the midpoint. ':'')+
+    '<small>'+(distance>.2?'The lines are '+distance.toFixed(1)+' px apart. The preview includes a connector between the two closest points. ':'')+
     'Both roots will be marked as manually edited. Undo restores both original traces.</small>'+
     '<div class="actions"><button id="noSwap">Cancel</button><button id="yesSwap" class="primary">Swap root tips</button></div>');
   const g=$('swapView').getContext('2d'),allPts=a.concat(b);
@@ -3236,16 +3502,34 @@ function diagnostics(){
   });
   const arc=Array.from({length:91},(_,j)=>({x:250+100*Math.cos(j*Math.PI/180),y:250+100*Math.sin(j*Math.PI/180)}));
   const curve=markHandles(smoothCenter(arc),2);
-  return {tests,truth:50*Math.PI,measured:polylineLengthPx(curve)};
+  const w=100,h=100,loop=new Uint8Array(w*h),clipped=new Uint8Array(w*h);
+  for(let x=20;x<=70;x++)loop[25*w+x]=1;
+  for(let x=31;x<=70;x++)loop[65*w+x]=1;
+  for(let y=25;y<=65;y++){loop[y*w+31]=1;loop[y*w+70]=1}
+  for(let y=22;y<h;y++)clipped[y*w+45]=1;
+  const closed=traceNetwork(loop,null,[{cx:20,cy:25,radius:4}],w,h)[0];
+  const edge=traceNetwork(clipped,null,[{cx:45,cy:22,radius:4}],w,h)[0];
+  const rgba=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)for(let x=48;x<=52;x++){
+    rgba.set(y>=17&&y<=24?[215,148,72,255]:[255,255,255,255],4*(y*w+x));
+  }
+  const transparent=traceRGB({data:rgba,w,h,box:{x:0,y:0,w,h},settings:defaults});
+  const checks=[
+    ['Closed loop stays unresolved',!closed.points.length&&closed.notes.includes('Closed or overlapping branch')],
+    ['Clipped root is flagged',edge.notes.includes('Near edge')],
+    ['Transparent boundary yields no false root',transparent.every(s=>!s.root.length)]
+  ];
+  return {tests,truth:50*Math.PI,measured:polylineLengthPx(curve),checks};
 }
 function runChecks(){
-  const {tests,truth,measured}=diagnostics();
+  const {tests,truth,measured,checks}=diagnostics();
   dialog('Tracing self-check','<p>These synthetic tests start with known seeds and masks. They check the Enhanced tracer independently of photo quality and scale.</p>'+
     '<table class="testData"><thead><tr><th>Paths</th><th>Tip hits</th><th>Length MAE</th></tr></thead><tbody>'+
     tests.map(t=>'<tr><td>'+t.title+'</td><td>'+t.hits+' / 8</td><td>'+t.mae.toFixed(2)+' px</td></tr>').join('')+'</tbody></table>'+
     '<small>A hit must be within 5 px of the correct seed’s tip. MAE is mean absolute length error.</small>'+
     '<div class="inspectLine"><b>Quarter circle</b><span>'+measured.toFixed(2)+' px measured · '+truth.toFixed(2)+' px true</span></div>'+
-    '<p>These fixtures cannot establish accuracy on real photos. Check local samples against hand traces before using the results.</p>'+
+    '<ul>'+checks.map(([name,pass])=>'<li>'+esc(name)+' · '+(pass?'Pass':'Fail')+'</li>').join('')+'</ul>'+
+    '<p>Check accuracy on local assay photos against hand traces before using the results.</p>'+
     '<button id="loadCross" class="primary">Open crossed roots demo</button>');
   on('loadCross',()=>{closeDialog();crossingDemo()});
 }
@@ -3259,7 +3543,7 @@ on('keys',shortcuts);on('mobileHelp',()=>$('btnHelp').click());
 on('btnHelp',()=>{
   dialog('Using SeedlingScan','<p><b>1. Choose photos.</b> Add one or more JPG, PNG or WebP files. Open Photos to switch samples, remove a photo or run a batch.</p>'+
   '<p><b>2. Set a scale.</b> Enter a known distance and use Draw ruler to mark both ends on the photo. Lengths stay in pixels until calibrated. Switching units converts the reference length. Fit ticks can refine a line drawn along evenly spaced ruler marks. Confirm the endpoints and distance first.</p>'+
-  '<p><b>3. Find seedlings.</b> Choose Enhanced to follow bends and crossings, Fine for thin roots in larger images, or Classic for the previous algorithm. Pick the background. To exclude a ruler or clutter, use Set scan area. Select Auto-detect or add each seed manually.</p>'+
+  '<p><b>3. Find seedlings.</b> Choose Enhanced to follow bends and crossings, Fine for thin roots in larger images, or Classic for the legacy first-arrival tracer. Pick the background. To exclude a ruler or clutter, use Set scan area. Select Auto-detect or add each seed manually.</p>'+
   '<p><b>4. Review every path.</b> Drag a point to move it. Double-click a line to bend it or use + Point. Tap a seed or table row to redraw its shoot or root. Scroll or pinch to zoom. Tap Review or Check to inspect a measurement. Where two drawn roots meet, you can preview and swap their tips.</p>'+
   '<p><b>5. Check the figures.</b> Total length adds the two paths. Unresolved lengths and incomplete totals are blank. Use Check to mark a verified absence as zero. Means use available measurements, including flagged traces. Review flags are heuristics, so inspect unflagged paths too.</p>'+
   '<p><b>6. Save your work.</b> Save project includes all queued photos and committed measurements. History lasts for this session. If local storage is available, reopening the same photo can restore edits. Project files open alongside existing photos.</p>'+
@@ -3279,9 +3563,15 @@ document.addEventListener('keydown',e=>{
     if(k==='escape'||(k==='enter'&&e.target.tagName==='INPUT'))e.target.blur();
     return;
   }
-  if(state.dragTarget)return;
+  if(state.dragTarget){
+    if(k==='escape'){e.preventDefault();setMode('select')}
+    return;
+  }
   if(mod){
-    if(k==='z'||k==='y'){e.preventDefault();travel(k==='y'||e.shiftKey?1:-1)}
+    if(k==='z'||k==='y'){
+      const delta=k==='y'||e.shiftKey?1:-1;
+      if(state.undoStack[state.undoIndex+delta]){e.preventDefault();travel(delta)}
+    }
     return;
   }
   if(k==='escape'){
@@ -3300,6 +3590,28 @@ document.addEventListener('keydown',e=>{
 
 // Refine an existing reference segment using repeated tick centers in a rotated strip.
 // The physical distance remains the user's input. No units are inferred from markings.
+// A graduation that is perpendicular to the click axis has a stable x-center
+// along its length. The median of the per-tick slopes rejects stray text.
+function verifyTickAxis(response,w,h,ticks,pitch){
+  const slopes=[],radius=Math.min(7,Math.max(2,Math.floor(pitch*.37)));
+  for(const tick of ticks){
+    const first=Math.max(5,Math.floor(tick.x)-radius),last=Math.min(w-6,Math.floor(tick.x)+radius);
+    let n=0,sx=0,sy=0,sxy=0,syy=0,yMin=h,yMax=-1;
+    for(let y=0;y<h;y++){
+      let total=0,center=0;
+      for(let x=first;x<=last;x++){const value=response[y*w+x];total+=value;center+=(x+.5)*value}
+      if(total<28)continue;
+      const x=center/total;
+      n++;sx+=x;sy+=y;sxy+=x*y;syy+=y*y;yMin=Math.min(yMin,y);yMax=Math.max(yMax,y);
+    }
+    const denominator=n*syy-sy*sy;
+    if(n>=7&&yMax-yMin>=8&&denominator>0)slopes.push((n*sxy-sx*sy)/denominator);
+  }
+  if(slopes.length<Math.max(4,Math.ceil(ticks.length*.5)))return false;
+  slopes.sort((a,b)=>a-b);
+  const median=slopes[slopes.length>>1],limit=Math.tan(2*Math.PI/180);
+  return Math.abs(median)<=limit&&slopes.filter(s=>Math.abs(s)<=2*limit).length>=Math.ceil(slopes.length*.65);
+}
 function tickProposal(img,p0,p1){
   const D=dist(p0,p1);
   if(D<35)return null;
@@ -3309,7 +3621,7 @@ function tickProposal(img,p0,p1){
   g.translate(margin,H/2);g.rotate(-alpha);g.scale(k,k);g.drawImage(img,-p0.x,-p0.y);g.resetTransform();
   const px=g.getImageData(0,0,W,H).data,L=new Float32Array(W*H);
   for(let i=0;i<L.length;i++)L[i]=(px[4*i]+2*px[4*i+1]+px[4*i+2])/4;
-  const profile=new Float32Array(W);
+  const profile=new Float32Array(W),response=new Float32Array(W*H);
   for(let x=5;x<W-5;x++){
     let sum=0;
     for(let y=0;y<H;y++){
@@ -3320,7 +3632,7 @@ function tickProposal(img,p0,p1){
         const a=L[i]-L[i-s],b=L[i]-L[i+s];
         if(a*b>0)value=Math.max(value,Math.min(Math.abs(a),Math.abs(b)));
       }
-      sum+=Math.max(0,value-8);
+      response[i]=Math.max(0,value-8);sum+=response[i];
     }
     profile[x]=sum;
   }
@@ -3347,17 +3659,24 @@ function tickProposal(img,p0,p1){
       for(const p of list){
         const idx=Math.round((p.x-a.x)/step),z=Math.abs(a.x+idx*step-p.x)/step;
         if(z>.155)continue;
-        if(pts.length&&pts.at(-1).idx===idx)continue;
-        pts.push({idx,x:p.x});err+=z*z;energy+=p.q;
+        const last=pts.at(-1);
+        if(last?.idx===idx){
+          if(z>=last.z)continue;
+          err-=last.z**2;energy-=last.q;pts.pop();
+        }
+        pts.push({idx,x:p.x,z,q:p.q});err+=z*z;energy+=p.q;
       }
       const count=pts.length,coverage=count/(n+1),rms=Math.sqrt(err/count);
-      if(coverage<.83||rms>.075||count<5)continue;
+      if(coverage<.83||count/list.length<.8||rms>.075||count<5)continue;
       const score=coverage+count/list.length+.18*energy/count+.3*Math.log(count)-2.5*rms;
       if(winner&&winner.score>=score)continue;
       // Fit x = origin + pitch * index, using all the observed tick centers.
       const center=pts.reduce((m,p)=>m+p.idx,0)/count,xbar=pts.reduce((m,p)=>m+p.x,0)/count;
       const pitch=pts.reduce((m,p)=>m+(p.idx-center)*(p.x-xbar),0)/pts.reduce((m,p)=>m+(p.idx-center)**2,0);
       const x0=xbar-center*pitch;
+      const residual=Math.sqrt(pts.reduce((sum,p)=>sum+(p.x-x0-p.idx*pitch)**2,0)/count)/pitch;
+      if(residual>.075||pts[0].idx!==0||pts.at(-1).idx!==n)continue;
+      if(!verifyTickAxis(response,W,H,pts,pitch))continue;
       const point=x=>({x:p0.x+(x-margin)*Math.cos(alpha)/k,y:p0.y+(x-margin)*Math.sin(alpha)/k});
       const pair=[point(x0),point(x0+n*pitch)];
       if(!pair.every(p=>p.x>=0&&p.y>=0&&p.x<=img.width&&p.y<=img.height))continue;
@@ -3370,14 +3689,15 @@ on('fitTicks',()=>{
   if(!getPxPerUnit())return;
   let fit;
   try{fit=tickProposal(state.img,...state.calPoints)}catch{}
-  if(!fit){showToast('No regular ticks found. Your original scale is unchanged.');return}
+  if(!fit){showToast('No verified tick fit. Align the ruler line with the graduations and try again.');return}
   const {pair,strip,pitch,n,x0,count}=fit;
-  const old=getPxPerUnit(),next=dist(...pair)/state.knownLength;
-  dialog('Check ruler marks','<p>Confirm that the two pink lines span <b>'+state.knownLength+' '+state.unit+'</b>. Green marks show the fitted spacing.</p>'+
+  const old=getPxPerUnit(),next=dist(...pair)/referenceLength();
+  dialog('Check ruler marks','<p>Confirm that the two pink lines span <b>'+referenceLength()+' '+state.unit+'</b>. Green marks show the fitted spacing.</p>'+
     '<canvas id="tickView" aria-label="Magnified strip showing fitted ruler marks"></canvas>'+
     '<small>'+count+' of '+(n+1)+' ticks matched · '+n+' intervals</small>'+
     '<div class="inspectLine"><b>Scale</b><span>'+old.toFixed(2)+' → '+next.toFixed(2)+' px/'+state.unit+'</span></div>'+
-    '<div class="actions"><button id="keepScale">Keep original</button><button id="applyTicks" class="primary">Use fitted scale</button></div>');
+    '<label for="physicalIntervals">Enter the number of physical intervals between the pink marks</label><input id="physicalIntervals" type="number" min="1" max="100" step="1" inputmode="numeric">'+
+    '<div class="actions"><button id="keepScale">Keep original</button><button id="applyTicks" class="primary" disabled>Use fitted scale</button></div>');
   const preview=$('tickView');preview.width=strip.width;preview.height=strip.height;
   const g=preview.getContext('2d');g.drawImage(strip,0,0);
   for(let j=0;j<=n;j++){
@@ -3386,7 +3706,12 @@ on('fitTicks',()=>{
     g.fillRect(x0+j*pitch-width/2,0,width,strip.height*(end?1:.23));
   }
   on('keepScale',closeDialog);
-  on('applyTicks',()=>{state.calPoints=pair;closeDialog();setMode('select');commitHistory('Fitted ruler to '+n+' tick intervals');showToast('Fitted scale applied')});
+  $('physicalIntervals').oninput=e=>{$('applyTicks').disabled=e.target.valueAsNumber!==n};
+  on('applyTicks',()=>{
+    if($('physicalIntervals').valueAsNumber!==n)return;
+    state.calPoints=pair;state.sharedScale=null;state.scaleSource='ticks';closeDialog();setMode('select');
+    commitHistory('Fitted ruler to '+n+' tick intervals');showToast('Fitted scale applied');
+  });
 });
 
 
@@ -3413,7 +3738,7 @@ async function crossingDemo(){
     }
     for(let j=0;j<=10;j++)stroke('M'+(290+j*40)+' 610 v'+(j%5?16:27),'#bcc3bd',3);
     stroke('M290 610 H690','#bcc3bd',2);
-    const info={...blank(),calPoints:[{x:290,y:618},{x:330,y:618}],knownLength:10,unit:'mm'};
+    const info={...blank(),calPoints:[{x:290,y:618},{x:330,y:618}],scaleSource:'demo'};
     const item=await itemFor(c.toDataURL(),'Demo · Crossed roots',{snap:info,demo:true});
     state.queue.push(item);view('editor');await activate(state.queue.length-1);
     configure();await runAutoDetect(true);
