@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>SeedlingScan 5 · Shoot and root measurements (patched)</title>
+<title>SeedlingScan 5 · Shoot and root measurements</title>
 <style>
 /* Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 
@@ -304,6 +304,15 @@ dialog::backdrop{background:#0c211a61;backdrop-filter:blur(3px)}
 .queueItem span{overflow:hidden;text-overflow:ellipsis;text-align:left}
 .queueItem small{display:block;font-weight:400}
 #queueList{max-height:40vh;overflow:auto}
+.batchTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.batchTools button{height:auto;min-height:42px;white-space:normal;padding:7px;font-size:13px;line-height:1.3}
+.batchTools #btnNextReview{grid-column:1/-1}
+#queuePages{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#queuePages button{padding:0 9px}
+#queueList .queueItem span{min-width:0}
+#queueList .queueItem small{overflow:hidden;text-overflow:ellipsis}
+#photoBar #nextReviewQuick{color:var(--green);padding:0 5px;font-size:12px;height:30px;gap:4px}
+@media(max-width:675px){#photoBar #nextReviewQuick span{display:none}#photoBar input{min-width:0}}
 #shortcuts{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px 16px;font-size:13px}
 #toast{position:fixed;z-index:30;left:50%;bottom:22px;transform:translateX(-50%);background:#183d2f;color:white;padding:12px 18px;border-radius:10px;box-shadow:0 3px 14px #0b32242b;pointer-events:none;font-size:14px;width:max-content;max-width:90vw}
 #toast:empty{display:none}
@@ -337,6 +346,37 @@ progress{width:100%}
 #emptyCanvasPrompt #crossExample:hover{text-decoration:underline}
 @media(max-width:675px){#selectedConfBadge{display:none}#reviewHint{max-height:48px;overflow:auto}.inspectLine{font-size:13px}#selectedOverlayBar{gap:4px}#selectedOverlayBar button{padding:0 6px}}
 @media(max-height:600px){#emptyCanvasPrompt #crossExample{display:none}}
+#customDetection{padding:10px;border-radius:10px;background:var(--soft);border:1px solid var(--line);display:grid;gap:8px;min-width:0}
+#customDetection .cap{flex-wrap:wrap;gap:3px}
+#customDetection strong{color:var(--ink);font-size:13px}
+#resetCustom{font-size:12px;color:var(--green);height:28px;padding:0 2px}
+#customDetection fieldset{min-width:0;margin:0;padding:0;border:0;display:grid;gap:2px}
+#customDetection legend{font-weight:700;color:var(--green);font-size:12px;padding:0;margin-bottom:4px}
+#customDetection fieldset+fieldset{border-top:1px solid var(--line);padding-top:5px}
+#customDetection label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px}
+#customDetection output{color:var(--ink);font-weight:700;white-space:nowrap}
+#customDetection input[type=range]{width:100%;margin:0;height:20px;min-width:0}
+#customDetection select{font-size:12px;padding:0 4px;height:30px;max-width:100%}
+#setup.customMode .options :is([for=sliderRootSens],[for=sliderShootSens],#sliderRootSens,#sliderShootSens){display:none}
+#labelTools{display:grid;gap:6px}
+#labelTools .row{flex-wrap:wrap;gap:6px}
+#labelTools button{font-size:12px;padding:0 8px;flex:1}
+#labelBar{display:flex;align-items:center;gap:7px;padding:5px 9px;flex:none;flex-wrap:wrap;background:var(--soft);border-bottom:1px solid var(--line)}
+#labelThumb{padding:2px;min-width:56px;width:clamp(68px,18%,150px);height:42px;overflow:hidden}
+#labelCanvas{max-width:100%;max-height:100%;object-fit:contain}
+#labelBar small{flex:1 1 92px;line-height:1.25;overflow-wrap:anywhere;max-height:4em;overflow:auto}
+#labelBar button:not(#labelThumb){font-size:12px;padding:0 8px;height:32px}
+#labelLarge{display:block;width:100%;max-height:170px;object-fit:contain;background:var(--soft);border-radius:8px}
+#labelEntry{width:100%;font-size:16px}
+#labelBar .labelActions{display:flex;flex-wrap:wrap;gap:4px}
+@media(max-width:675px){
+  #customDetection input[type=range]{height:28px}
+  #customDetection label,#customDetection strong{font-size:13px}
+  #customDetection select,#resetCustom{height:35px}
+  #photoBar{padding-inline:5px}
+  #labelBar{gap:5px;padding:5px}
+  #labelBar button:not(#labelThumb){height:36px}
+}
 
 
 #swapView{display:block;width:100%;height:auto;border-radius:8px}
@@ -419,10 +459,40 @@ progress{width:100%}
     </section>
     <section class="card pad">
       <h2><svg aria-hidden="true" class="ico scan"><use href="#i-scan"/></svg>Detection<span class="spacer"></span><button class="icon" id="reset" title="Restore default detection settings" aria-label="Restore detection defaults"><svg aria-hidden="true" class="ico reset"><use href="#i-reset"/></svg></button></h2>
-      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic (legacy)</option></select></div>
+      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer. Custom lets you tune roots and shoots."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic</option><option value="custom">Custom</option></select></div>
+      <section id="customDetection" class="hidden" aria-labelledby="customTitle">
+        <div class="cap"><strong id="customTitle">Custom Detection</strong><button id="resetCustom" class="plain">Reset custom</button></div>
+        <fieldset>
+          <legend>Root detection</legend>
+          <label for="customRootSens">Root contrast <output id="readRootSens" for="customRootSens"></output></label>
+          <input type="range" id="customRootSens">
+          <label for="customWeakRatio" title="Weak-to-strong contrast ratio. Lower values include fainter roots.">Faint-root ratio <output id="readWeakRatio" for="customWeakRatio"></output></label>
+          <input type="range" id="customWeakRatio">
+          <label for="customGapRadius" title="Maximum endpoint distance in scan pixels. Set to 0 to disable root bridging.">Max gap bridge <output id="readGapRadius" for="customGapRadius"></output></label>
+          <input type="range" id="customGapRadius">
+          <label for="customDetail" class="cap">Detail <select id="customDetail"><option value="standard">Standard · 1920 px</option><option value="fine">Fine · 3200 px</option></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Shoot detection</legend>
+          <label for="customShootSens">Greenness (G − B) <output id="readShootSens" for="customShootSens"></output></label>
+          <input type="range" id="customShootSens">
+          <label for="customMinSat" title="Lower the minimum saturation to include pale or stressed tissue.">Pale shoot min. saturation <output id="readMinSat" for="customMinSat"></output></label>
+          <input type="range" id="customMinSat">
+          <label for="customHueMin">Yellow-green min. hue <output id="readHueMin" for="customHueMin"></output></label>
+          <input type="range" id="customHueMin">
+        </fieldset>
+        <small>Lower thresholds include fainter tissue. Run Auto-detect to apply.</small>
+      </section>
       <span class="label">Background</span>
       <div id="background" class="segment" role="group" aria-label="Background"><button data-bg="dark" aria-pressed="true"><i></i>Dark tray</button><button data-bg="light" aria-pressed="false"><i></i>Light paper</button></div>
       <div class="cap"><label for="maxSeedlingsInput">Max seedlings</label><input id="maxSeedlingsInput" list="limits" type="number" min="1" step="1" placeholder="Auto"></div>
+      <label class="cap">Auto-detect isolate label<input type="checkbox" id="chkAutoLabel" role="switch" aria-controls="labelTools labelBar"></label>
+      <div id="labelTools" class="hidden">
+        <div class="row"><button id="markLabel">Mark label</button><button id="findLabel">Find again</button><button id="clearLabel">Clear label</button></div>
+        <small id="labelGuide">New scans skip the purple label, lid and edge ruler areas when found. Check the outlines before tracing. Online text reading downloads OCR files and runs on this device.</small>
+        <label id="lidOption" class="cap hidden">Mask circular lid<input id="maskLid" type="checkbox" role="switch"></label>
+        <label id="rulerOption" class="cap hidden">Mask edge ruler<input id="maskRuler" type="checkbox" role="switch"></label>
+      </div>
       <details id="advanced"><summary><svg aria-hidden="true" class="ico tune"><use href="#i-tune"/></svg>Advanced settings <svg aria-hidden="true" class="ico down"><use href="#i-down"/></svg></summary>
         <div class="options">
           <label for="sliderSeedSens">Seed sensitivity <output id="valSeedSens">55</output></label><input id="sliderSeedSens" type="range" min="20" max="90" value="55">
@@ -462,7 +532,13 @@ progress{width:100%}
       <button id="navLabel" class="plain" title="Manage photos"></button>
       <button id="btnNextImg" class="icon" aria-label="Next photo" title="Next photo (])"><svg aria-hidden="true" class="ico right"><use href="#i-right"/></svg></button>
       <i class="sep"></i><label for="sampleNameInput" title="Edit sample name"><svg aria-hidden="true" class="ico edit"><use href="#i-edit"/></svg></label><input id="sampleNameInput" aria-label="Sample name" placeholder="Sample name" maxlength="180">
+      <button id="nextReviewQuick" class="plain hidden" aria-label="Next photo to review" title="Next photo to review"><svg aria-hidden="true" class="ico check"><use href="#i-check"/></svg><span>Next review</span></button>
       <button id="addPhotos" class="icon" aria-label="Add photos" title="Add photos"><svg aria-hidden="true" class="ico plus"><use href="#i-plus"/></svg></button>
+    </div>
+    <div class="hidden" id="labelBar">
+      <button id="labelThumb" title="Enlarge label and edit sample name" aria-label="Review isolate label"><canvas id="labelCanvas"></canvas></button>
+      <small id="labelStatus" role="status"></small>
+      <div class="labelActions"><button id="reviewLabel">Enter name</button><button id="retryLabel" class="plain">Read text</button><button id="markFromBar" class="plain">Mark label</button></div>
     </div>
     <div id="modeBanner" class="hidden"><span id="modeBannerText"></span><div id="modeBannerActions"></div></div>
     <div id="canvasContainer">
@@ -621,17 +697,17 @@ progress{width:100%}
       const mmFromUnit=(value,unit)=>value*mmPerUnit(unit);
       const referenceLength=()=>state.referenceMm/mmPerUnit();
       const minReferenceMm=1e-7,maxReferenceMm=1e7;
-      function getPxPerUnit() {
-        if(state.calPoints.length===2){
-          const px=dist(...state.calPoints);
-          if(px>1)return px/state.referenceMm*mmPerUnit();
+      function getPxPerUnit(photo=state) {
+        if(photo.calPoints.length===2){
+          const px=dist(...photo.calPoints);
+          if(px>1)return px/photo.referenceMm*mmPerUnit(photo.unit);
         }
-        return state.sharedScale?state.sharedScale.pxPerMm*mmPerUnit():null;
+        return photo.sharedScale?photo.sharedScale.pxPerMm*mmPerUnit(photo.unit):null;
       }
-      function scaleProvenance(){
-        if(state.sharedScale)return 'Shared: '+state.sharedScale.source;
-        if(!getPxPerUnit())return 'Uncalibrated';
-        return {manual:'Manual ruler',ticks:'Fitted ruler',demo:'Illustrated ruler'}[state.scaleSource]||'Manual ruler';
+      function scaleProvenance(photo=state){
+        if(photo.sharedScale)return 'Shared: '+photo.sharedScale.source;
+        if(!getPxPerUnit(photo))return 'Uncalibrated';
+        return {manual:'Manual ruler',ticks:'Fitted ruler',demo:'Illustrated ruler',copied:'Copied ruler'}[photo.scaleSource]||'Manual ruler';
       }
       function formatLength(px) {
         if (px==null) return '—';
@@ -719,7 +795,7 @@ const fmt=v=>v==null?'—':v.toFixed(!getPxPerUnit()?0:state.unit==='mm'?1:2);
 const numberLabel=n=>n+' seedling'+(n===1?'':'s');
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const frame=()=>new Promise(resolve=>setTimeout(resolve,24));
-let toastTimer,busy=false,screenWidth=0,screenHeight=0;
+let toastTimer,busy=false,screenWidth=0,screenHeight=0,activeTask=null;
 function showToast(msg){
   clearTimeout(toastTimer); put('toast',msg);
   toastTimer=setTimeout(()=>put('toast',''),3200);
@@ -732,7 +808,7 @@ function dialog(title,html){
 }
 function closeDialog(){if(popup.open)popup.close()}
 on('close',closeDialog);
-popup.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+popup.addEventListener('cancel',e=>{if(busy){e.preventDefault();activeTask?.cancel()}});
 popup.addEventListener('click',e=>{
   const r=popup.getBoundingClientRect();
   if(!busy && e.target===popup && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closeDialog();
@@ -758,14 +834,19 @@ on('btnDarkMode',()=>setDarkMode(!document.documentElement.classList.contains('d
 // Each photo owns its scale, regions, annotation history and source image.
 const blank=()=>({
   seedlings:[],nextId:1,calPoints:[],roi:null,unit:'mm',knownLength:10,
-  referenceMm:10,scaleSource:null,sharedScale:null,turns:0
+  referenceMm:10,scaleSource:null,sharedScale:null,turns:0,isolate:null,nameEdited:false
 });
 function snapshot(){
   const {seedlings,nextId,calPoints,roi,unit,referenceMm,scaleSource,sharedScale,turns}=state;
-  return JSON.stringify({seedlings,nextId,calPoints,roi,unit,knownLength:referenceLength(),referenceMm,scaleSource,sharedScale,turns});
+  return JSON.stringify({seedlings,nextId,calPoints,roi,unit,knownLength:referenceLength(),referenceMm,scaleSource,sharedScale,turns,
+    isolate:state.isolate??null,nameEdited:!!state.nameEdited,sample:sampleNameInput.value});
 }
 function validate(o,width,height){
   const invalid=()=>{throw Error('Invalid project data')};
+  if(width===undefined){
+    if(o?.app!=='SeedlingScan'||![3,4,5].includes(o.version))invalid();
+    return {...o,settings:validatedSettings(o.version===3?{bgMode:o.bgMode}:o.settings)};
+  }
   if(!o||!Array.isArray(o.seedlings)||!Array.isArray(o.calPoints)||o.calPoints.length>2||!['mm','cm'].includes(o.unit))invalid();
   if(o.turns!=null&&![0,1,2,3].includes(o.turns))invalid();
   const turns=o.turns??0,w=turns%2?height:width,h=turns%2?width:height;
@@ -795,7 +876,7 @@ function validate(o,width,height){
     if(!Number.isFinite(pxPerMm)||pxPerMm<1e-11||pxPerMm>1e16||typeof source!=='string'||!source.trim()||calPoints.length)invalid();
     sharedScale={pxPerMm,source:source.slice(0,180)};
   }
-  const scaleSource=calPoints.length?(['manual','ticks','demo'].includes(o.scaleSource)?o.scaleSource:'manual'):null;
+  const scaleSource=calPoints.length?(['manual','ticks','demo','copied'].includes(o.scaleSource)?o.scaleSource:'manual'):null;
   const maxTraceId=Number.MAX_SAFE_INTEGER-1000000;
   const ids=new Set();let max=0;
   const seedlings=o.seedlings.map(s=>{
@@ -804,7 +885,7 @@ function validate(o,width,height){
     const seed=point(s.seed),shoot=path(s.shoot),root=path(s.root);
     const absent={shoot:!shoot.length&&s.absent?.shoot===true,root:!root.length&&s.absent?.root===true};
     return {id:s.id,seed,shoot,root,confidence:Number.isFinite(s.confidence)?clamp(s.confidence,0,100):0,isManual:!!s.isManual,
-      method:s.method==='Enhanced'?'Enhanced':s.method==='Manual'?'Manual':'Classic',
+      method:['Enhanced','Manual','Custom'].includes(s.method)?s.method:'Classic',
       reviewed:s.reviewed===true&&(shoot.length>0||absent.shoot)&&(root.length>0||absent.root),absent,
       dense:{root:!!s.dense?.root,shoot:!!s.dense?.shoot},
       notes:s.notes?Object.fromEntries(['seed','shoot','root'].map(k=>[k,Array.isArray(s.notes[k])?s.notes[k].filter(t=>typeof t==='string').slice(0,10).map(t=>t.slice(0,60)):[]])):null};
@@ -819,7 +900,33 @@ function validate(o,width,height){
     if(end.x<=p.x||end.y<=p.y)invalid();
     roi={x:p.x,y:p.y,w:end.x-p.x,h:end.y-p.y};
   }
-  return {seedlings,nextId,calPoints,roi,unit:o.unit,knownLength:referenceMm/mmPerUnit(o.unit),referenceMm,scaleSource,sharedScale,turns};
+  let isolate=null;
+  if(o.isolate!=null){
+    const {box:b,status,text,suggestion}=o.isolate;
+    if(!b){
+      if(!['miss','cleared'].includes(status))invalid();
+      isolate={status};
+    }else{
+      const p=point(b),end=point({x:b.x+b.w,y:b.y+b.h});
+      if(end.x-p.x<1||end.y-p.y<1||!Number.isFinite(b.angle)||Math.abs(b.angle)>2*Math.PI)invalid();
+      const box={x:p.x,y:p.y,w:end.x-p.x,h:end.y-p.y,angle:b.angle};
+      const clean=s=>typeof s==='string'?s.replace(/[\x00-\x1f]/g,' ').trim().slice(0,180):'';
+      const name=clean(text);
+      isolate={box,status:name&&['auto','confirmed'].includes(status)?status:'preview',
+        text:['auto','confirmed'].includes(status)?name:'',suggestion:clean(suggestion)};
+    }
+  }
+  if(isolate&&o.isolate.lid){
+    const l=o.isolate.lid;
+    if(!Number.isFinite(l.r)||l.r<1||l.r>Math.max(w,h))invalid();
+    isolate.lid={...point(l),r:l.r};isolate.maskLid=o.isolate.maskLid!==false;
+  }
+  if(isolate&&o.isolate.ruler){
+    if(!Array.isArray(o.isolate.ruler)||o.isolate.ruler.length!==4)invalid();
+    isolate.ruler=o.isolate.ruler.map(point);isolate.maskRuler=o.isolate.maskRuler!==false;
+  }
+  return {seedlings,nextId,calPoints,roi,unit:o.unit,knownLength:referenceMm/mmPerUnit(o.unit),referenceMm,scaleSource,sharedScale,turns,
+    isolate,nameEdited:o.nameEdited===true};
 }
 function orient(base,turns){
   const odd=turns%2,imgW=odd?base.height:base.width,imgH=odd?base.width:base.height;
@@ -837,7 +944,10 @@ function applySnapshot(str,init=false){
   cancelGesture();
   const data=JSON.parse(str),reorient=init||state.turns!==data.turns;
   const oriented=reorient?orient(state.base,data.turns):{};
+  stopLabelRead();
+  sampleNameInput.value=data.sample??current().name;
   Object.assign(state,data,oriented,{referenceMm:data.referenceMm??mmFromUnit(data.knownLength,data.unit)});
+  updateLabelBar();
   if(reorient)state.fit=true;
   state.selectedId=null;
   setMode('select');updateUI();
@@ -847,7 +957,7 @@ function persist(){
   const item=current(); if(!item)return;
   item.snap=state.undoStack[state.undoIndex];item.name=sampleNameInput.value;
   item.undoStack=state.undoStack;item.undoIndex=state.undoIndex;item.log=state.historyLog;
-  item.count=state.seedlings.length;
+  summarizeItem(item,state.seedlings);
   if(item.key){
     const ok=safeStorageSet(item.key,JSON.stringify({name:item.name,state:JSON.parse(item.snap)}));
     put('status',ok?'Edits saved in this browser':'Browser storage unavailable. Save a project to keep edits.');
@@ -889,7 +999,15 @@ on('btnRotate',()=>{
   state.calPoints=state.calPoints.map(turn);
   const r=state.roi;
   if(r)state.roi={x:state.imgH-r.y-r.h,y:r.x,w:r.h,h:r.w};
+  const b=state.isolate?.box;
+  if(b){
+    stopLabelRead();
+    state.isolate={...state.isolate,box:{x:state.imgH-b.y-b.h,y:b.x,w:b.h,h:b.w,angle:(b.angle+Math.PI/2)%(2*Math.PI)}};
+  }
+  if(state.isolate?.lid)state.isolate.lid=turn(state.isolate.lid);
+  if(state.isolate?.ruler)state.isolate.ruler=state.isolate.ruler.map(turn);
   Object.assign(state,oriented,{turns});fitImageToCanvas();
+  if(b)updateLabelBar();
   commitHistory('Rotated photo 90°');
 });
 function history(){
@@ -999,7 +1117,7 @@ new ResizeObserver(resizeCanvas).observe(container);
       
 // Build a branch graph. A pixel at a crossing has no permanent owner.
 // Costs choose plausible routes, while coordinates alone determine measured length.
-function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
+function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,rootGap=null,excluded=null){
   const n=w*h, at=k=>({x:k%w,y:Math.floor(k/w)}), diag=Math.SQRT2;
   const delta=[1,w,-1,-w,w+1,w-1,-w-1,1-w];
   const xy=(x,y)=>y*w+x;
@@ -1114,7 +1232,8 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
     else if(node.degree===1)tips.push(node);
   }
   // Small, directional gaps only. Both free ends must face each other.
-  const free=new Map(tips.map(t=>[t.i,t])),gapRadius=Math.min(12,Math.max(3,Math.ceil(scale*5)));
+  const free=new Map(tips.map(t=>[t.i,t]));
+  const gapRadius=!shoot&&Number.isFinite(rootGap)?Math.max(0,Math.min(12,Math.round(rootGap))):Math.min(12,Math.max(3,Math.ceil(scale*5)));
   for(const t of tips){
     if(t.links.length!==1||t.links[0].edge.length<3)continue;
     let best=null,dMin=gapRadius+.01;
@@ -1128,7 +1247,7 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null){
       if(d>=dMin||d<1.5||dot(t.links[0].out,vec(t.pt,b.pt))>-.86||dot(b.links[0].out,vec(b.pt,t.pt))>-.86)continue;
       const count=Math.max(Math.abs(dx),Math.abs(dy));
       const path=Array.from({length:count+1},(_,k)=>xy(Math.round(x+dx*k/count),Math.round(y+dy*k/count)));
-      if(path.slice(1,-1).every(i=>!cut[i]&&!skeleton[i]&&!glare?.[i])){best=path;dMin=d}
+      if(path.slice(1,-1).every(i=>!cut[i]&&!skeleton[i]&&!glare?.[i]&&!excluded?.[i])){best=path;dMin=d}
     }
     if(best)addEdge(best,true);
   }
@@ -1339,8 +1458,11 @@ function filterSeedBand(seeds,w,h){
   }
   return best&&best.inliers.length>=Math.max(3,Math.ceil(seeds.length*.65))?best.inliers:seeds;
 }
-function traceRGB({data,w,h,box,settings:state}){
+function traceRGB({data,w,h,box,settings:state,exclude=null}){
   const n=w*h,rx0=0,ry0=0,rx1=w-1,ry1=h-1;
+  const custom=state.tracer==='custom'?customSettings(state.custom):null;
+  const shootSens=custom?.shootSens??state.shootSens,minSat=custom?.minSat??.13,hueMin=custom?.hueMin??46;
+  const excluded=exclude?maskLabel(data,w,h,exclude):null;
   const scale=Math.max(1,Math.min(3,Math.max(w,h)/900)),light=state.bgMode==='light';
   const lum=new Uint8Array(n),seedMask=new Uint8Array(n),shootMask=new Uint8Array(n);
   const strength=new Uint8Array(n),greens=new Uint8Array(n),glare=new Uint8Array(n),valid=new Uint8Array(n);
@@ -1351,10 +1473,12 @@ function traceRGB({data,w,h,box,settings:state}){
     const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
     lum[i]=(r*77+g*150+b*29)>>8;
     const {h:angle,s,v}=rgbToHsv(r,g,b);
-    if(angle>=46&&angle<=165&&s>=.13&&v>=.19&&g-b>=state.shootSens&&g>=r-3){
+    const amber=angle>=12&&angle<=50&&s>=.29-.16*sens&&v>.22&&r-b>=32-17*sens&&r-g>=9-7*sens;
+    // Yellow-green tissue may be redder than green. Reserve amber seed colors.
+    if(angle>=hueMin&&angle<=165&&s>=minSat&&v>=.19&&g-b>=shootSens&&(g>=r-3||(custom&&!amber))){
       shootMask[i]=1;
-      greens[i]=Math.min(255,95+3*(g-b-state.shootSens)+Math.max(0,g-r));
-    }else if(angle>=12&&angle<=50&&s>=.29-.16*sens&&v>.22&&r-b>=32-17*sens&&r-g>=9-7*sens)seedMask[i]=1;
+      greens[i]=Math.min(255,95+3*(g-b-shootSens)+Math.max(0,g-r));
+    }else if(amber)seedMask[i]=1;
   }
   // Paired opposite flanks at several radii suppress smooth gradients and step edges.
   // Longitudinal support distinguishes thin roots from small bright grains and noise.
@@ -1364,7 +1488,7 @@ function traceRGB({data,w,h,box,settings:state}){
     return [k*a,k*b,(b-a*w)];
   }));
   const rootWeakMask=new Uint8Array(n),halo=radii.at(-1);
-  const hi=state.rootSens,lo=Math.max(2,hi*.39);
+  const hi=custom?.rootSens??state.rootSens,lo=custom?hi*custom.weakRatio:Math.max(2,hi*.39);
   for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){
     if(!valid[i]||seedMask[i]||shootMask[i])continue;
     const m=lum[i],inside=x>=halo&&x<w-halo&&y>=halo&&y<h-halo;
@@ -1456,6 +1580,7 @@ function traceRGB({data,w,h,box,settings:state}){
         const shootDilated = dilate(shootMask, 2);
         // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
         const rootDilated = dilate(rootWeakMask, 1);
+        if(excluded)clearMaskedEvidence(excluded,seedDilated,shootDilated,rootDilated);
 
         // 4. Connected components on seeds with shape & solidity checks
         const visited = new Uint8Array(n);
@@ -1570,6 +1695,7 @@ function traceRGB({data,w,h,box,settings:state}){
         });
 
         // Filter off-line false positives (e.g. yellowed leaf tips far from the main tray seed row/column)
+        if(excluded)validSeeds=validSeeds.filter(s=>!excluded[Math.round(s.cy)*w+Math.round(s.cx)]);
         if(state.alignBand)validSeeds=filterSeedBand(validSeeds,w,h);
         // Optional Max Seedlings cap (keeps highest-scoring true seeds)
         if (state.maxSeedlings > 0 && validSeeds.length > state.maxSeedlings) {
@@ -1592,26 +1718,278 @@ function traceRGB({data,w,h,box,settings:state}){
 
 
   if(validSeeds.length>240)throw Error('Too many seed candidates. Limit the scan area or set Max seedlings.');
-  const shoots=traceNetwork(shootMask,greens,validSeeds,w,h,scale,true);
-  const roots=traceNetwork(rootWeakMask,strength,validSeeds,w,h,scale,false,glare);
+  const shoots=traceNetwork(shootMask,greens,validSeeds,w,h,scale,true,null,null,excluded);
+  const roots=traceNetwork(rootWeakMask,strength,validSeeds,w,h,scale,false,glare,custom?.gapRadius,excluded);
   const map=p=>({x:box.x+(p.x+.5)*box.w/w,y:box.y+(p.y+.5)*box.h/h});
   return validSeeds.map((s,i)=>{
     const shoot=shoots[i],root=roots[i],warnings=[];
     if(s.area<refArea*.4||s.area>refArea*2.6)warnings.push('Check seed size');
     if(s.cx<s.radius||s.cy<s.radius||w-s.cx<s.radius||h-s.cy<s.radius)warnings.push('Seed at edge');
     return {seed:map({x:s.cx,y:s.cy}),shoot:shoot.points.map(map),root:root.points.map(map),
-      method:'Enhanced',dense:{root:true,shoot:true},notes:{root:root.notes,shoot:shoot.notes,seed:warnings},
+      method:custom?'Custom':'Enhanced',dense:{root:true,shoot:true},notes:{root:root.notes,shoot:shoot.notes,seed:warnings},
       confidence:Math.max(0,Math.round((root.score+shoot.score)/2)-warnings.length*10),
       reviewed:false,isManual:false};
   });
 }
 
 function analysisSize(box){
-  const fine=state.tracer==='fine',maxArea=fine?4500000:2100000;
+  const fine=state.tracer==='fine'||(state.tracer==='custom'&&state.custom.detail==='fine'),maxArea=fine?4500000:2100000;
   const k=Math.min(1,(fine?3200:1920)/Math.max(box.w,box.h),Math.sqrt(maxArea/(box.w*box.h)));
   let w=Math.round(k*box.w),h=Math.round(k*box.h);
   if(w*h>maxArea){if(w>=h)w=Math.floor(maxArea/h);else h=Math.floor(maxArea/w)}
   return {k,w,h};
+}
+// Map the full-photo exclusion into the actual rounded analysis raster.
+function scanExclusion(area,w,h){
+  const {box:b,lid,ruler,maskLid,maskRuler}=state.isolate,sx=w/area.w,sy=h/area.h;
+  const out={},local=p=>({x:(p.x-area.x)*sx,y:(p.y-area.y)*sy});
+  if(b){
+    const x0=Math.max(0,Math.floor((b.x-area.x)*sx)),x1=Math.min(w,Math.ceil((b.x+b.w-area.x)*sx));
+    const y0=Math.max(0,Math.floor((b.y-area.y)*sy)),y1=Math.min(h,Math.ceil((b.y+b.h-area.y)*sy));
+    if(x1>x0&&y1>y0)Object.assign(out,{x0,y0,x1,y1});
+  }
+  if(lid&&maskLid)out.lid={...local(lid),rx:lid.r*sx,ry:lid.r*sy};
+  if(ruler&&maskRuler)out.ruler=ruler.map(local);
+  return Object.keys(out).length?out:null;
+}
+function maskLabel(data,w,h,{x0,y0,x1,y1,lid,ruler}){
+  const mask=new Uint8Array(w*h);
+  function span(y,a,b){
+    const start=y*w+Math.max(0,Math.floor(a)),end=y*w+Math.min(w,Math.ceil(b));
+    if(end<=start)return;
+    mask.fill(1,start,end);
+    for(let i=start;i<end;i++)data[4*i+3]=0;
+  }
+  if(x1!=null)for(let y=y0;y<y1;y++)span(y,x0,x1);
+  if(lid)for(let y=Math.max(0,Math.floor(lid.y-lid.ry));y<Math.min(h,lid.y+lid.ry);y++){
+    const r=lid.rx*Math.sqrt(Math.max(0,1-((y+.5-lid.y)/lid.ry)**2));
+    span(y,lid.x-r,lid.x+r);
+  }
+  if(ruler)for(let y=0;y<h;y++){
+    const hits=[];
+    for(let j=0;j<4;j++){
+      const a=ruler[j],b=ruler[(j+1)%4];
+      if((a.y>y+.5)!==(b.y>y+.5))hits.push(a.x+(y+.5-a.y)*(b.x-a.x)/(b.y-a.y));
+    }
+    if(hits.length===2)span(y,Math.min(...hits),Math.max(...hits));
+  }
+  return mask;
+}
+function clearMaskedEvidence(mask,...layers){
+  for(let i=0;i<mask.length;i++)if(mask[i])for(const layer of layers)layer[i]=0;
+}
+
+// Search only around a tape candidate. A rim must be brighter than both its
+// flanks around most of the circumference, including all four quadrants.
+function lidCircle(gray,w,h,cx,cy,size){
+  const maxR=Math.min(Math.min(w,h)*.52,size*1.6),minR=Math.max(24,size*.54);
+  if(minR>maxR)return null;
+  const directions=Array.from({length:48},(_,i)=>[Math.cos(i*Math.PI/24),Math.sin(i*Math.PI/24)]);
+  const sample=(x,y)=>gray[Math.floor(y)*w+Math.floor(x)];
+  let best=null,score=0;
+  function evaluate(x,y,r){
+    if(x<0||y<0||x>=w||y>=h||Math.hypot(x-cx,y-cy)>.83*r)return;
+    let sum=0,hits=0;
+    for(let i=0,q=0;i<48;i++){
+      const [u,v]=directions[i],ox=x+u*r*1.1,oy=y+v*r*1.1;
+      if(ox>=0&&ox<w&&oy>=0&&oy<h){
+        const a=sample(x+u*r*.86,y+v*r*.86),b=sample(ox,oy);
+        const peak=Math.max(sample(x+u*r,y+v*r),sample(x+u*r*.96,y+v*r*.96),sample(x+u*r*1.04,y+v*r*1.04));
+        const prominence=peak-Math.max(a,b);
+        if(prominence>=17&&peak>=130){hits++;q++;sum+=Math.min(70,prominence)}
+      }
+      if(i%12===11){if(q<3)return;q=0}
+    }
+    if(hits>=19&&sum+hits*40>score){best={x,y,r,hits};score=sum+hits*40}
+  }
+  for(let r=minR;r<=maxR;r*=1.08){
+    for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++)evaluate(cx+a*r*.11,cy+b*r*.11,r);
+  }
+  if(!best)return null;
+  for(const step of [.04,.015]){
+    const {x,y,r}=best,d=r*step;
+    for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c=-2;c<=2;c++)evaluate(x+a*d,y+b*d,r+c*d);
+  }
+  if(best.hits<32)return null;
+  best.r=best.r*1.09+1;
+  return best;
+}
+
+// Locate a long light strip near any border. Fit its inner edge to the
+// dark-to-light transition, never to nearby root tips. Do not infer scale.
+function edgeRuler(gray,w,h){
+  let best=null,longest=0;
+  for(let side=0;side<4;side++){
+    const W=side%2?h:w,H=side%2?w:h;
+    if(W<110||H<90)continue;
+    const at=(x,y)=>gray[side===0?y*w+x:side===1?x*w+y:side===2?(h-1-y)*w+x:x*w+w-1-y];
+    const points=[],depth=Math.max(6,Math.round(H*.013));
+    for(let x=0;x<W;x++){
+      for(let y=Math.floor(.73*H);y<H-depth-3;y++){
+        if(at(x,y)<162||at(x,y)-at(x,y-3)<42||at(x,y+depth)<162||at(x,y+3)<158)continue;
+        points.push([x,y]);break;
+      }
+    }
+    if(points.length<W*.41)continue;
+    let intercept=0,slope=0,votes=0;
+    const tol=Math.max(2,H*.004);
+    for(let m=-.24;m<.245;m+=.01){
+      const bins=new Map();
+      for(const [x,y] of points){
+        const b=Math.round((y-m*x)/(2*tol)),v=(bins.get(b)||0)+1;
+        bins.set(b,v);if(v>votes){votes=v;intercept=b*2*tol;slope=m}
+      }
+    }
+    if(votes<W*.29)continue;
+    const hits=points.filter(([x,y])=>Math.abs(y-x*slope-intercept)<2*tol);
+    if(hits.length<W*.41)continue;
+    let sx=0,sy=0,sxx=0,sxy=0;
+    for(const [x,y] of hits){sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
+    const n=hits.length,m=(sxy-sx*sy/n)/(sxx-sx*sx/n),b=(sy-m*sx)/n;
+    const start=hits.findIndex(([x],i)=>hits[i+6]?.[0]-x<=10);
+    const end=hits.findLastIndex(([x],i)=>x-hits[i-6]?.[0]<=10);
+    if(start<0||end<=start)continue;
+    const left=Math.max(0,hits[start][0]-2),right=Math.min(W,hits[end][0]+3);
+    if(right-left<W*.47||n<.65*(right-left)||n<=longest)continue;
+    // Require repeated narrow dark markings across the strip, not a blank margin.
+    let ticks=0;
+    for(let x=left+2;x<right-2;x++){
+      const y=Math.round(m*x+b);
+      for(let j=2;j<=depth*2&&y+j<H;j++){
+        const v=at(x,y+j);
+        if(Math.min(at(x-2,y+j),at(x+2,y+j))-v>13){ticks++;break}
+      }
+    }
+    if(ticks<(right-left)*.055)continue;
+    const toPoint=(x,y)=>side===0?{x,y}:side===1?{x:y,y:x}:side===2?{x,y:h-y}:{x:w-y,y:x};
+    const edge=x=>toPoint(x,clamp(m*x+b-2,0,H));
+    best=[edge(left),edge(right),toPoint(right,H),toPoint(left,H)];longest=n;
+  }
+  return best;
+}
+// Find a bright strip, never infer text from the shape of its strokes.
+// Principal axes allow tipped labels on a dark tray or a slightly darker sheet.
+function findLabelBox(regions={}){
+  const k=Math.min(1,1100/Math.max(state.imgW,state.imgH));
+  const w=Math.round(k*state.imgW),h=Math.round(k*state.imgH),n=w*h;
+  if(Math.min(w,h)<10)return null;
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  let rgba;
+  try{
+    const g=c.getContext('2d',{willReadFrequently:true});
+    g.drawImage(state.img,0,0,state.imgW,state.imgH,0,0,w,h);
+    rgba=g.getImageData(0,0,w,h).data;
+  }finally{c.width=c.height=1}
+  const gray=new Uint8Array(n),paper=new Uint8Array(n),active=new Uint8Array(n),q=new Int32Array(n);
+  for(let i=0;i<n;i++){
+    const j=i*4,r=rgba[j],g=rgba[j+1],b=rgba[j+2];
+    if(rgba[j+3]<245){gray[i]=255;continue}
+    gray[i]=(77*r+150*g+29*b)>>8;
+    if(Math.max(r,g,b)-Math.min(r,g,b)<=45)paper[i]=gray[i];
+  }
+  let best=null,top=0;
+  for(const threshold of [178,217,240]){
+    for(let i=0;i<n;i++)active[i]=paper[i]>=threshold;
+    for(let i=0;i<n;i++){
+      if(!active[i])continue;
+      let count=1,sx=0,sy=0,sxx=0,sxy=0,syy=0,sum=0;
+      active[i]=0;q[0]=i;
+      function take(j){if(active[j]){active[j]=0;q[count++]=j}}
+      for(let a=0;a<count;a++){
+        const j=q[a],x=j%w,y=(j/w)|0;
+        sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;syy+=y*y;sum+=gray[j];
+        if(x)take(j-1);if(x<w-1)take(j+1);
+        if(y)take(j-w);if(y<h-1)take(j+w);
+      }
+      if(count<Math.max(115,n*.00055)||count>n*.31)continue;
+      const mx=sx/count,my=sy/count;
+      const angle=.5*Math.atan2(2*(sxy-sx*my),sxx-sx*mx-syy+sy*my);
+      const u=Math.cos(angle),v=Math.sin(angle);
+      if(Math.min(Math.abs(u),Math.abs(v))>.44)continue;
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      for(let a=0;a<count;a++){
+        const x=q[a]%w-mx,y=((q[a]/w)|0)-my,p=x*u+y*v,z=y*u-x*v;
+        l=Math.min(l,p);r=Math.max(r,p);t=Math.min(t,z);b=Math.max(b,z);
+      }
+      const W=r-l+1,H=b-t+1,fill=count/(W*H);
+      if(W<22||H<8||W/H<1.55||W/H>13||fill<.59||W*H>.35*n)continue;
+      const cx=mx+u*(l+r)/2-v*(t+b)/2,cy=my+v*(l+r)/2+u*(t+b)/2;
+      // Require several separated ink runs in the interior. Ignore borders/glare.
+      const dark=Math.min(162,sum/count-63);
+      let ink=0,runs=0,rows=0,cols=0,extent=0,middle=0;
+      for(let y=-Math.floor(.37*H);y<=.37*H;y++){
+        let prev=false,row=0;
+        for(let x=-Math.floor(.45*W);x<=.45*W;x++){
+          const px=Math.round(cx+x*u-y*v),py=Math.round(cy+x*v+y*u);
+          const stroke=px>=0&&py>=0&&px<w&&py<h&&gray[py*w+px]<dark;
+          if(stroke){
+            if(!prev)row++;
+            ink++;cols|=1<<Math.floor((x/W+.5)*16);
+          }
+          prev=stroke;
+        }
+        if(row>=2){rows++;if(Math.abs(y)<=.14*H)middle++}
+        runs+=Math.min(12,row);
+      }
+      for(let m=cols;m;m&=m-1)extent++;
+      const fraction=ink/(W*H);
+      if(fraction<.009||fraction>.34||rows<Math.max(2,H*.12)||!middle||extent<3)continue;
+      const score=Math.sqrt(W*H)*fill*Math.min(1,fraction*26)*Math.min(1,runs/(H*1.25))*Math.min(1,extent/7);
+      if(score<=top)continue;
+      const dx=(Math.abs(u)*W+Math.abs(v)*H)/2+1.5,dy=(Math.abs(v)*W+Math.abs(u)*H)/2+1.5;
+      const x=Math.max(0,cx+.5-dx),y=Math.max(0,cy+.5-dy);
+      const ax=state.imgW/w,ay=state.imgH/h;
+      best={x:x*ax,y:y*ay,w:(Math.min(w,cx+.5+dx)-x)*ax,h:(Math.min(h,cy+.5+dy)-y)*ay,angle};
+      top=score;
+    }
+  }
+  const scaleX=state.imgW/w,scaleY=state.imgH/h;
+  if(best){
+    const lid=lidCircle(gray,w,h,(best.x+best.w/2)/scaleX,(best.y+best.h/2)/scaleY,Math.max(best.w/scaleX,best.h/scaleY));
+    if(lid){regions.lid={x:lid.x*scaleX,y:lid.y*scaleY,r:lid.r*Math.max(scaleX,scaleY)};regions.maskLid=true}
+  }
+  const ruler=edgeRuler(gray,w,h);
+  if(ruler){regions.ruler=ruler.map(p=>({x:p.x*scaleX,y:p.y*scaleY}));regions.maskRuler=true}
+  return best;
+}
+function labelCrop(c,b){
+  // Invert the axis-aligned bounds of the tilted rectangle.
+  const u=Math.abs(Math.cos(b.angle)),v=Math.abs(Math.sin(b.angle)),det=u*u-v*v;
+  const W=Math.max(1,Math.abs(det)>.5?(b.w*u-b.h*v)/det:b.w);
+  const H=Math.max(1,Math.abs(det)>.5?(b.h*u-b.w*v)/det:b.h);
+  const k=Math.min(4,1000/W,240/H);
+  c.width=Math.max(1,Math.round(k*W));c.height=Math.max(1,Math.round(k*H));
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+  g.translate(c.width/2,c.height/2);g.rotate(-b.angle);g.scale(k,k);
+  g.drawImage(state.img,-b.x-b.w/2,-b.y-b.h/2);
+  g.resetTransform();
+  return c;
+}
+function binarizedLabel(b){
+  const c=labelCrop(document.createElement('canvas'),b);
+  try{
+    const g=c.getContext('2d'),w=c.width,h=c.height,p=w+1;
+    const image=g.getImageData(0,0,w,h),d=image.data;
+    const integral=new Uint32Array(p*(h+1)),r=Math.max(5,Math.round(h*.14));
+    for(let y=0;y<h;y++){
+      let sum=0;
+      for(let x=0;x<w;x++){
+        const j=(y*w+x)*4;
+        d[j]=(77*d[j]+150*d[j+1]+29*d[j+2])>>8;sum+=d[j];
+        integral[(y+1)*p+x+1]=integral[y*p+x+1]+sum;
+      }
+    }
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const l=Math.max(0,x-r),t=Math.max(0,y-r),a=Math.min(w,x+r+1),z=Math.min(h,y+r+1);
+      const mean=(integral[z*p+a]-integral[t*p+a]-integral[z*p+l]+integral[t*p+l])/((z-t)*(a-l));
+      const j=(y*w+x)*4;
+      const edge=y<h*.06||y>=h*.94||x<w*.018||x>=w*.982;
+      d[j]=d[j+1]=d[j+2]=!edge&&d[j]<mean-19?0:255;
+    }
+    g.putImageData(image,0,0);
+    return c.toDataURL('image/png');
+  }finally{c.width=c.height=1}
 }
 function scanInput(){
   const box=state.roi||{x:0,y:0,w:state.imgW,h:state.imgH};
@@ -1626,7 +2004,9 @@ function scanInput(){
     g.drawImage(state.img,box.x,box.y,box.w,box.h,0,0,w,h);
     data=g.getImageData(0,0,w,h).data;
   }finally{c.width=c.height=1}
-  return {data,w,h,box,settings:settings()};
+  const input={data,w,h,box,settings:settings()};
+  if(state.autoLabel&&state.isolate)input.exclude=scanExclusion(box,w,h)??undefined;
+  return input;
 }
 function acceptScan(results,silent){
   if(!results.length){if(!silent)showToast('No seeds with attached paths found. Adjust contrast or add seeds manually.');return 0}
@@ -1635,7 +2015,7 @@ function acceptScan(results,silent){
     return {...s,id:state.nextId++};
   });
   state.selectedId=null;setMode('select');
-  commitHistory('Enhanced scan · '+numberLabel(results.length));
+  commitHistory((state.tracer==='custom'?'Custom':'Enhanced')+' scan · '+numberLabel(results.length));
   const flagged=state.seedlings.filter(needsReview).length;
   if(!silent)showToast(numberLabel(results.length)+(flagged?' · '+flagged+' to review':' · Check the traces'));
   return results.length;
@@ -1643,20 +2023,25 @@ function acceptScan(results,silent){
 // Self-contained worker keeps the editor responsive on a phone. On file URLs
 // and hosts that block blob workers, use the exact same functions locally.
 function runAutoDetect(silent=false){
+  if(state.autoLabel&&!state.isolate)ensureLabel();
   if(state.tracer==='classic')return runClassic(silent);
   const input=scanInput(),photo=current();
   if(typeof Worker==='undefined')return acceptScan(traceRGB(input),silent);
-  const script=[rgbToHsv,smoothCenter,traceNetwork,filterSeedBand,traceRGB].map(f=>f.toString()).join('\n')+
+  const functions=[rgbToHsv,smoothCenter,traceNetwork,filterSeedBand,traceRGB];
+  if(input.settings.tracer==='custom')functions.push(customSettings);
+  if(input.exclude)functions.push(maskLabel,clearMaskedEvidence);
+  const script=functions.map(f=>f.toString()).join('\n')+
     '\nself.onmessage=e=>{try{postMessage({items:traceRGB(e.data)})}catch(err){postMessage({error:err.message})}}';
   return new Promise((resolve,reject)=>{
     let worker,url,timer,started=false,finished=false;
-    const cancel=popup.open&&$('progress')?document.createElement('button'):null;
+    const task=activeTask,cancel=!task&&popup.open&&$('progress')?document.createElement('button'):null;
     function cleanup(){
       if(finished)return false;
       finished=true;clearTimeout(timer);
       if(worker)worker.terminate();
       if(url)URL.revokeObjectURL(url);
       cancel?.remove();
+      if(task)task.abort=null;
       return true;
     }
     function fail(message,code){
@@ -1675,6 +2060,7 @@ function runAutoDetect(silent=false){
       finish(()=>traceRGB(input.data.byteLength?input:{...input,data:scanInput().data}));
     }
     try{
+      if(task)task.abort=()=>fail('Scan canceled.','SCAN_CANCELLED');
       if(cancel){
         cancel.textContent='Cancel scan';cancel.type='button';
         cancel.onclick=()=>fail('Scan canceled.','SCAN_CANCELLED');
@@ -1713,12 +2099,16 @@ function runClassic(silent = false) {
         const off = document.createElement('canvas');
         off.width = w;
         off.height = h;
-        const octx = off.getContext('2d', { willReadFrequently: true });
-        octx.drawImage(state.img, 0, 0, w, h);
         let imgData;
-        try{imgData=octx.getImageData(0,0,w,h).data}finally{off.width=off.height=1}
+        try{
+          const octx=off.getContext('2d',{willReadFrequently:true});
+          octx.drawImage(state.img,0,0,w,h);
+          imgData=octx.getImageData(0,0,w,h).data;
+        }finally{off.width=off.height=1}
         const sx=w/state.imgW,sy=h/state.imgH;
         const toImage=(x,y)=>({x:(x+.5)/sx,y:(y+.5)/sy});
+        const exclude=state.autoLabel&&state.isolate?scanExclusion({x:0,y:0,w:state.imgW,h:state.imgH},w,h):null;
+        const excluded=exclude?maskLabel(imgData,w,h,exclude):null;
 
         let rx0 = 0, ry0 = 0, rx1 = w - 1, ry1 = h - 1;
         if (state.roi) {
@@ -1866,6 +2256,7 @@ function runClassic(silent = false) {
         const shootDilated = dilate(shootMask, 2);
         // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
         const rootDilated = dilate(rootWeakMask, 1);
+        if(excluded)clearMaskedEvidence(excluded,seedDilated,shootDilated,rootDilated);
 
         // Optional Zhang-Suen morphological skeletonization for medial-axis tracing
         const shootSkel = state.useSkeleton ? zhangSuenThin(shootDilated, w, h, rx0, ry0, rx1, ry1, 10) : null;
@@ -1983,6 +2374,7 @@ function runClassic(silent = false) {
         });
 
         // Filter off-line false positives (e.g. yellowed leaf tips far from the main tray seed row/column)
+        if(excluded)validSeeds=validSeeds.filter(s=>!excluded[Math.round(s.cy)*w+Math.round(s.cx)]);
         if(state.alignBand)validSeeds=filterSeedBand(validSeeds,w,h);
         // Optional Max Seedlings cap (keeps highest-scoring true seeds)
         if (state.maxSeedlings > 0 && validSeeds.length > state.maxSeedlings) {
@@ -2284,6 +2676,27 @@ function runClassic(silent = false) {
           targetCtx.drawImage(state.img, state.offsetX, state.offsetY, state.imgW * state.scale, state.imgH * state.scale);
         }
 
+        if(!isExport&&state.autoLabel&&state.isolate?.box){
+          const b=state.isolate.box,p=mapPt(b.x,b.y),w=b.w*state.scale,h=b.h*state.scale;
+          targetCtx.save();targetCtx.fillStyle='rgba(129,87,210,.13)';
+          targetCtx.fillRect(p.x,p.y,w,h);targetCtx.strokeStyle='#a678ff';
+          targetCtx.lineWidth=2;targetCtx.setLineDash([5,3]);targetCtx.strokeRect(p.x,p.y,w,h);targetCtx.restore();
+        }
+        if(!isExport&&state.autoLabel&&state.isolate){
+          const {lid,maskLid,ruler,maskRuler}=state.isolate;
+          targetCtx.save();targetCtx.lineWidth=1.5;targetCtx.setLineDash([6,4]);
+          targetCtx.strokeStyle='#b597ff';targetCtx.fillStyle='rgba(125,80,210,.08)';
+          if(lid&&maskLid){
+            const p=mapPt(lid.x,lid.y);targetCtx.beginPath();
+            targetCtx.arc(p.x,p.y,lid.r*state.scale,0,Math.PI*2);targetCtx.fill();targetCtx.stroke();
+          }
+          if(ruler&&maskRuler){
+            targetCtx.beginPath();
+            ruler.forEach((q,i)=>{const p=mapPt(q.x,q.y);if(i)targetCtx.lineTo(p.x,p.y);else targetCtx.moveTo(p.x,p.y)});
+            targetCtx.closePath();targetCtx.fill();targetCtx.stroke();
+          }
+          targetCtx.restore();
+        }
         // ROI Box
         if (!isExport && (state.roi || state.roiDraft)) {
           const r = state.roiDraft || state.roi;
@@ -2487,11 +2900,11 @@ function cleanPath(points){
   return out.length>1?out:[];
 }
 function partStatus(s,k){
-  if(s[k].length>=2)return 'Measured';
+  if(s[k].length>=2)return s[k].some(p=>p.x!==s[k][0].x||p.y!==s[k][0].y)?'Measured':'Unresolved';
   return s.absent?.[k]?'Absent':'Unresolved';
 }
 function measure(s,k){
-  if(s[k].length>=2)return polylineLengthPx(s[k]);
+  if(s[k].length>=2){const v=polylineLengthPx(s[k]);return Number.isFinite(v)&&v>0?v:null}
   return s.absent?.[k]?0:null;
 }
 function reasons(s){
@@ -2591,6 +3004,7 @@ function toolBanner(){
   let text='',action='';
   if(m==='calibrate')text='Mark the '+(state.calDraft.length?'second':'first')+' end of a '+referenceLength()+' '+state.unit+' reference.';
   if(m==='roi')text='Drag a rectangle around the area to scan.';
+  if(m==='markLabel')text='Drag around the label to exclude it from new scans.';
   if(m==='addPoint')text='Choose a spot on a path, or beyond its tip to extend it.';
   if(m==='addSeedling'){
     if(part==='seed')text='1 of 3 · Select the center of the seed.';
@@ -2750,7 +3164,7 @@ canvas.onpointerdown=e=>{
   }
   state.pointerImg=bounded(p);
   const m=state.mode,dt=state.dragTarget={type:'tap',pointerId:e.pointerId,pt,p};
-  if(m==='roi'){dt.type='roi';dt.p=bounded(p)}
+  if(m==='roi'||m==='markLabel'){dt.type='roi';dt.p=bounded(p)}
   else if(m.startsWith('redraw')){
     if(!inside(p)){state.dragTarget=null;return}
     dt.type='draw';state.manualDraft[state.manualStage].push(p);
@@ -2837,7 +3251,9 @@ function releasePointer(e,cancelled){
     changePath('Redrew '+part);
   }else if(dt.type==='roi'){
     const box=state.roiDraft,size=box&&analysisSize(box);
-    if(box?.w>2&&box.h>2&&(state.tracer==='classic'||Math.min(size.w,size.h)>=12)){
+    if(state.mode==='markLabel'&&box?.w>=6&&box.h>=6){
+      setMode('select');setLabelBox({...box,angle:box.w>=box.h?0:Math.PI/2},'Marked label');
+    }else if(state.mode!=='markLabel'&&box?.w>2&&box.h>2&&(state.tracer==='classic'||Math.min(size.w,size.h)>=12)){
       state.roi=box;setMode('select');commitHistory('Set scan area');
     }else{state.roiDraft=null;showToast('Drag a larger rectangle.')}
   }else if(dt.type==='pan'){
@@ -2870,29 +3286,34 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 
 
-// Results and export data share the same conversion and rounding rules.
-function rows(sample=sampleNameInput.value){
-  return state.seedlings.map((s,i)=>{
+// Both live and queued rows use the same photo-scoped conversion. No display rounding.
+function rows(sample=sampleNameInput.value,photo=state,item=current()){
+  const ppu=getPxPerUnit(photo),label=photo.isolate;
+  const value=px=>px==null?null:px/(ppu||1);
+  return photo.seedlings.map((s,i)=>{
     const a=measure(s,'shoot'),b=measure(s,'root');
-    return {Sample:sample.trim()||current()?.filename||'Sample',Seedling_ID:i+1,
-      Shoot_Length:a==null?null:rawLength(a),Root_Length:b==null?null:rawLength(b),
-      Total_Length:a==null||b==null?null:rawLength(a+b),Unit:unit(),
-      Quality_Score:s.isManual?null:s.confidence,Source:s.isManual?'Manual':'Auto',
-      Trace_ID:s.id,Method:s.method||'Classic',Shoot_Status:partStatus(s,'shoot'),Root_Status:partStatus(s,'root'),
-      Review:reviewState(s),Flags:reasons(s).join(' / '),Scale:getPxPerUnit()?'Calibrated':'Pixels',
-      Scale_Source:scaleProvenance(),Pixels_Per_mm:getPxPerUnit()?getPxPerUnit()/mmPerUnit():null};
+    return {
+      Sample:sample.trim()||item?.filename||'Sample',Photo_File:item?.photoFile||item?.filename||'',Seedling_ID:i+1,
+      Shoot_Length:value(a),Root_Length:value(b),Total_Length:a==null||b==null?null:value(a+b),
+      Shoot_Root_Ratio:a==null||!(b>0)?null:a/b,Unit:ppu?photo.unit:'px',Scale_px_per_unit:ppu,
+      Shoot_Status:partStatus(s,'shoot'),Root_Status:partStatus(s,'root'),Review_Status:reviewState(s),
+      Method:s.method||'Classic',Flags:reasons(s).join(' / '),
+      Isolate_Label:label?.text||'',Label_Status:label?.status||'unchecked',
+      Source:s.isManual?'Manual':'Auto',Quality_Score:s.isManual?null:s.confidence,Trace_ID:s.id,
+      Scale_Source:scaleProvenance(photo),Pixels_Per_mm:ppu?ppu/mmPerUnit(photo.unit):null
+    };
   });
 }
 function filtered(){
-  const r=rows(),key=['Seedling_ID','Shoot_Length','Root_Length','Total_Length','Review'][state.sortCol];
-  if(key)r.sort((a,b)=>state.sortDir*(key==='Review'?a.Review.localeCompare(b.Review):(a[key]??-1)-(b[key]??-1)));
+  const r=rows(),key=['Seedling_ID','Shoot_Length','Root_Length','Total_Length','Review_Status'][state.sortCol];
+  if(key)r.sort((a,b)=>state.sortDir*(key==='Review_Status'?a.Review_Status.localeCompare(b.Review_Status):(a[key]??-1)-(b[key]??-1)));
   const q=state.searchQuery;
-  return q?r.filter(x=>[x.Seedling_ID,fmt(x.Shoot_Length),fmt(x.Root_Length),fmt(x.Total_Length),x.Source,x.Review,x.Method,x.Flags].some(v=>String(v).toLowerCase().includes(q))):r;
+  return q?r.filter(x=>[x.Seedling_ID,fmt(x.Shoot_Length),fmt(x.Root_Length),fmt(x.Total_Length),x.Source,x.Review_Status,x.Method,x.Flags].some(v=>String(v).toLowerCase().includes(q))):r;
 }
 function table(){
   const data=filtered(),n=state.seedlings.length;
   all('th').forEach((th,i)=>th.setAttribute('aria-sort',i===state.sortCol?(state.sortDir>0?'ascending':'descending'):'none'));
-  $('tableBody').innerHTML=data.map(r=>'<tr tabindex="0" aria-label="Select seedling '+r.Seedling_ID+'" data-id="'+state.seedlings[r.Seedling_ID-1].id+'"><td>'+r.Seedling_ID+'</td><td>'+fmt(r.Shoot_Length)+'</td><td>'+fmt(r.Root_Length)+'</td><td>'+fmt(r.Total_Length)+'</td><td>'+'<span class="tag '+r.Review+'" title="'+esc(r.Flags||r.Method)+'">'+r.Review+'</span>'+'</td></tr>').join('');
+  $('tableBody').innerHTML=data.map(r=>'<tr tabindex="0" aria-label="Select seedling '+r.Seedling_ID+'" data-id="'+state.seedlings[r.Seedling_ID-1].id+'"><td>'+r.Seedling_ID+'</td><td>'+fmt(r.Shoot_Length)+'</td><td>'+fmt(r.Root_Length)+'</td><td>'+fmt(r.Total_Length)+'</td><td>'+'<span class="tag '+r.Review_Status+'" title="'+esc(r.Flags||r.Method)+'">'+r.Review_Status+'</span>'+'</td></tr>').join('');
   visible('emptyData',!data.length);
   $('emptyData').innerHTML=n?icon('search')+'<b>No matches</b><span>Try a different search.</span>':icon('table')+'<b>No measurements yet</b><span>Use Auto-detect or Add seed<br>to see measurements here.</span>';
   visible('units',n>0);put('units',data.length+' of '+n+' · Lengths in '+unit());
@@ -2908,6 +3329,7 @@ function updateUI(){
   put('queueCountBadge',state.queue.length);
   put('navLabel',(state.queueIndex+1)+' / '+state.queue.length);
   for(const id of ['btnPrevImg','btnNextImg'])$(id).disabled=state.queue.length<2;
+  visible('nextReviewQuick',state.queue.length>1);
   for(const id of ['btnRotate','btnFloatZoomIn','btnFloatZoomOut','btnFloatFit','zoomLabel','btnSaveProject','export'])$(id).disabled=!loaded;
   $('btnUndo').disabled=state.undoIndex<=0;$('btnRedo').disabled=state.undoIndex>=state.undoStack.length-1;
   referenceInput();
@@ -2974,10 +3396,230 @@ $('unitSelect').onchange=e=>{
   if(e.target.value===state.unit)return;
   state.unit=e.target.value;referenceInput();toolBanner();commitHistory('Converted scale to '+state.unit);
 };
-const defaults={tracer:'enhanced',bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true};
-function configure(options={}){
+// The optional reader runs in a disposable worker, with access only to the
+// binarized crop. Nothing is downloaded until a box exists and reading is on.
+function ocrThread(){
+  self.onmessage=async e=>{
+    let worker;
+    try{
+      if(typeof Worker==='undefined')throw Error('Nested workers unavailable');
+      importScripts('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');
+      worker=await self.Tesseract.createWorker('eng',1,{
+        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+        errorHandler:()=>self.postMessage(null)
+      });
+      await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_ /'});
+      const {data}=await worker.recognize(e.data);
+      self.postMessage({text:data.text,confidence:data.confidence});
+    }catch{self.postMessage(null)}
+    finally{if(worker)await worker.terminate()}
+  };
+}
+let labelJob=null,labelMessage='',previewBox=null;
+const onlineForLabel=()=>globalThis.navigator?.onLine===true;
+function stopLabelRead(){
+  labelJob?.finish(null,true);
+  labelMessage='';
+}
+function updateLabelBar(){
+  const on=state.autoLabel,show=!!(on&&state.img),label=state.isolate,b=label?.box;
+  visible('labelBar',show);
+  for(const part of ['lid','ruler']){
+    const key=part==='lid'?'maskLid':'maskRuler';
+    visible(part+'Option',!!(show&&label?.[part]));
+    $(key).checked=!!label?.[key];
+    $(key).onchange=e=>{
+      if(state.isolate?.[part]){state.isolate[key]=e.target.checked;commitHistory('Changed '+part+' mask')}
+    };
+  }
+  for(const id of ['markLabel','findLabel','clearLabel'])$(id).disabled=!show||(id==='clearLabel'&&!b);
+  const c=$('labelCanvas');
+  if(!show||!b){
+    if(previewBox){c.width=c.height=1;previewBox=null}
+    if(!show)return;
+  }else if(previewBox!==b){
+    try{labelCrop(c,b);previewBox=b}
+    catch{c.width=c.height=1;previewBox=null;labelMessage='Preview unavailable. Enter the name.'}
+  }
+  visible('labelThumb',!!previewBox);visible('reviewLabel',!!b);
+  visible('retryLabel',!!b&&!labelJob&&!label.text&&onlineForLabel());
+  visible('markFromBar',!b);
+  const suggestion=label?.suggestion;
+  put('reviewLabel',label?.text?'Edit label':suggestion?'Use suggestion':'Enter name');
+  let status=label?.status==='miss'?'No label found.':label?.status==='cleared'?'Label cleared.':'No label selected.';
+  if(b){
+    if(labelJob)status='Reading label…';
+    else if(label.text)status=(label.status==='auto'?'Check label · ':'Label · ')+label.text;
+    else if(suggestion)status='Check suggestion · '+suggestion;
+    else status=labelMessage||(onlineForLabel()?'Check the label crop.':'Offline · enter the label.');
+  }
+  put('labelStatus',status);
+}
+function readLabel(){
+  const photo=current(),label=state.isolate;
+  if(!state.autoLabel||!label?.box||!photo||!onlineForLabel())return;
+  if(labelJob)return labelJob.promise;
+  const job={};
+  let resolve,worker,url,timer;
+  job.promise=new Promise(r=>{resolve=r});
+  job.finish=(data,cancelled=false)=>{
+    if(labelJob!==job)return;
+    labelJob=null;clearTimeout(timer);
+    worker?.terminate();if(url)URL.revokeObjectURL(url);
+    try{
+      if(cancelled||!state.autoLabel||current()!==photo)return;
+      if(state.isolate!==label){updateLabelBar();return}
+      const text=typeof data?.text==='string'?data.text.trim().replace(/[ \t]+/g,' '):'';
+      const ok=/^[A-Z0-9/_ -]{2,60}$/.test(text)&&/[A-Z0-9]/.test(text);
+      if(ok&&!state.dragTarget&&!state.manualDraft?.seed&&!state.calDraft.length){
+        if(Number.isFinite(data.confidence)&&data.confidence>=85&&!state.nameEdited&&document.activeElement!==sampleNameInput){
+          state.isolate={...label,text,status:'auto',suggestion:''};
+          sampleNameInput.value=text;
+          commitHistory('Read isolate label');
+        }else{
+          state.isolate={...label,suggestion:text};
+          commitHistory('Suggested label for review');
+        }
+      }else labelMessage=data?'Check the crop and enter the label.':'OCR unavailable · enter the label.';
+      updateLabelBar();
+    }finally{resolve()}
+  };
+  labelJob=job;updateLabelBar();
+  try{
+    const png=binarizedLabel(label.box);
+    if(!png.startsWith('data:image/png;base64,'))throw Error();
+    url=URL.createObjectURL(new Blob(['('+ocrThread.toString()+')()'],{type:'text/javascript'}));
+    worker=new Worker(url);
+    worker.onmessage=e=>job.finish(e.data);
+    worker.onerror=worker.onmessageerror=e=>{e.preventDefault?.();job.finish(null)};
+    timer=setTimeout(()=>job.finish(null),24000);
+    worker.postMessage(png);
+  }catch{job.finish(null)}
+  return job.promise;
+}
+function setLabelBox(box,action,regions=null){
+  stopLabelRead();
+  if(state.isolate?.status==='auto'&&!state.nameEdited)sampleNameInput.value=current().filename;
+  if(!regions){
+    regions={};
+    const old=state.isolate;
+    if(old?.ruler)Object.assign(regions,{ruler:old.ruler,maskRuler:old.maskRuler});
+    if(box&&old?.lid&&Math.hypot(box.x+box.w/2-old.lid.x,box.y+box.h/2-old.lid.y)<=old.lid.r)
+      Object.assign(regions,{lid:old.lid,maskLid:old.maskLid});
+  }
+  state.isolate=box?{box,status:'preview',text:'',suggestion:'',...regions}:{status:'miss',...regions};
+  updateLabelBar();commitHistory(action);
+  if(box)return readLabel();
+}
+function ensureLabel(force=false,retryPreview=false){
+  if(!state.autoLabel||!state.img||!current()||current().demo&&!force)return;
+  if(!force&&state.isolate){
+    if(labelJob)return labelJob.promise;
+    if(retryPreview&&state.isolate.status==='preview'&&!state.isolate.suggestion)return readLabel();
+    return;
+  }
+  let box;
+  const regions={};
+  try{box=findLabelBox(regions)}catch{box=null}
+  return setLabelBox(box,box?'Located isolate label':'Checked for label',regions);
+}
+function confirmLabel(value){
+  const text=value.trim().slice(0,180);
+  if(!text||!state.isolate?.box)return;
+  stopLabelRead();
+  state.isolate={...state.isolate,text,status:'confirmed',suggestion:''};
+  state.nameEdited=true;sampleNameInput.value=text;
+  updateLabelBar();commitHistory('Confirmed isolate label');
+}
+function reviewLabel(){
+  if(!state.isolate?.box)return;
+  stopLabelRead();updateLabelBar();
+  dialog('Review isolate label','<canvas id="labelLarge"></canvas><label for="labelEntry">Isolate or treatment name</label>'+
+    '<input id="labelEntry" maxlength="180" autocomplete="off" spellcheck="false" placeholder="e.g. T2-R1">'+
+    '<small>Confirming also sets this photo’s sample name.</small><div class="actions"><button id="skipLabel">Cancel</button><button class="primary" id="useLabel">Confirm label</button></div>');
+  try{labelCrop($('labelLarge'),state.isolate.box)}catch{visible('labelLarge',false)}
+  const input=$('labelEntry');
+  input.value=state.isolate.text||state.isolate.suggestion||(state.nameEdited?sampleNameInput.value:'');
+  input.oninput=()=>{$('useLabel').disabled=!input.value.trim()};input.oninput();
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('useLabel').click()}};
+  on('skipLabel',closeDialog);on('useLabel',()=>{confirmLabel(input.value);closeDialog()});
+  input.focus?.();input.select();
+}
+$('chkAutoLabel').onchange=e=>{
+  configure({...settings(),autoLabel:e.target.checked});
+  if(state.autoLabel)return ensureLabel(false,true);
+};
+for(const id of ['markLabel','markFromBar'])on(id,()=>{
+  if(state.img&&state.autoLabel){stopLabelRead();updateLabelBar();view('editor');setMode('markLabel')}
+});
+on('findLabel',()=>ensureLabel(true));
+on('clearLabel',()=>{
+  stopLabelRead();
+  if(state.isolate?.status==='auto'&&!state.nameEdited)sampleNameInput.value=current().filename;
+  state.isolate={status:'cleared'};updateLabelBar();commitHistory('Cleared isolate label');
+});
+on('labelThumb',reviewLabel);
+on('reviewLabel',()=>state.isolate?.suggestion?confirmLabel(state.isolate.suggestion):reviewLabel());
+on('retryLabel',readLabel);
+window.addEventListener('offline',()=>{if(state.autoLabel){stopLabelRead();updateLabelBar()}});
+window.addEventListener('online',()=>{if(state.autoLabel)updateLabelBar()});
+// Keep all Custom bounds here. This function is also serialized into the worker.
+function customSettings(source,bind){
+  function number(key,min,max,step,initial,suffix=''){
+    const input=source?.[key];
+    const value=Number.isFinite(input)?Math.min(max,Math.max(min,input)):initial;
+    const rounded=Number((Math.round(value/step)*step).toFixed(2));
+    if(bind)bind(key,min,max,step,rounded,suffix);
+    return rounded;
+  }
+  return {
+    rootSens:number('rootSens',8,60,1,22),
+    weakRatio:number('weakRatio',.20,.90,.01,.39),
+    gapRadius:number('gapRadius',0,12,1,5,' px'),
+    detail:source?.detail==='fine'?'fine':'standard',
+    shootSens:number('shootSens',4,35,1,12),
+    minSat:number('minSat',.04,.40,.01,.13),
+    hueMin:number('hueMin',38,75,1,46,'°')
+  };
+}
+function setCustom(source){
+  state.custom=customSettings(source,(key,min,max,step,value,suffix)=>{
+    const name=key[0].toUpperCase()+key.slice(1),input=$('custom'+name);
+    Object.assign(input,{min,max,step,value});
+    const display=v=>put('read'+name,v.toFixed(step<1?2:0)+suffix);
+    display(value);
+    input.oninput=()=>{
+      state.custom[key]=customSettings({[key]:+input.value})[key];
+      display(state.custom[key]);
+    };
+  });
+  $('customDetail').value=state.custom.detail;
+  $('customDetail').onchange=e=>{state.custom.detail=e.target.value==='fine'?'fine':'standard'};
+}
+on('resetCustom',()=>{setCustom(defaults.custom);showToast('Custom detection reset')});
+const defaults={tracer:'enhanced',bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true,custom:customSettings(),autoLabel:false};
+function validatedSettings(options){
   const o={...defaults,...options};
-  state.tracer=['classic','fine','enhanced'].includes(o.tracer)?o.tracer:'enhanced';
+  return {...o,tracer:['classic','fine','enhanced','custom'].includes(o.tracer)?o.tracer:'enhanced',
+    autoLabel:o.autoLabel===true,custom:customSettings(o.custom)};
+}
+function configure(options={}){
+  const o=validatedSettings(options),wasOn=!!state.autoLabel;
+  state.tracer=o.tracer;
+  setCustom(o.custom);
+  visible('customDetection',state.tracer==='custom');
+  $('setup').classList.toggle('customMode',state.tracer==='custom');
+  state.autoLabel=o.autoLabel;
+  $('chkAutoLabel').checked=state.autoLabel;
+  visible('labelTools',state.autoLabel);
+  if(wasOn!==state.autoLabel){
+    if(!state.autoLabel){
+      stopLabelRead();
+      if(state.mode==='markLabel')setMode('select');
+    }
+    updateLabelBar();
+    if(state.img)render();
+  }
   $('tracer').value=state.tracer;visible('classicOption',state.tracer==='classic');
   $('tracer').onchange=e=>configure({...settings(),tracer:e.target.value});
   state.bgMode=o.bgMode==='light'?'light':'dark';
@@ -2995,7 +3637,8 @@ function configure(options={}){
   }
 }
 function settings(){
-  return Object.fromEntries([...Object.keys(defaults),'showConf','showLabels'].map(k=>[k,state[k]]));
+  const saved=Object.fromEntries([...Object.keys(defaults),'showConf','showLabels'].map(k=>[k,state[k]]));
+  return {...saved,custom:customSettings(saved.custom)};
 }
 all('[data-bg]').forEach(b=>b.onclick=()=>configure({...settings(),bgMode:b.dataset.bg}));
 $('maxSeedlingsInput').oninput=e=>{state.maxSeedlings=Number.isSafeInteger(+e.target.value)&&+e.target.value>0?+e.target.value:0};
@@ -3017,37 +3660,77 @@ on('btnAutoDetect',()=>{
 // Read local photos, preserving original pixels. Only small annotation records go to browser storage.
 function readPhoto(f){
   return new Promise((resolve,reject)=>{
-    const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=fr.onabort=reject;fr.readAsDataURL(f);
+    const fr=new FileReader(),task=activeTask;
+    const abort=()=>fr.abort();
+    if(task)task.abort=abort;
+    fr.onloadend=()=>{if(task?.abort===abort)task.abort=null};
+    fr.onload=()=>resolve(fr.result);fr.onerror=fr.onabort=reject;fr.readAsDataURL(f);
   });
 }
 function decode(src){
   return new Promise((resolve,reject)=>{
-    if(typeof src!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(src)){reject(Error('Invalid image'));return}
-    const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;
+    const file=src instanceof Blob;
+    if(!file&&(typeof src!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(src))){reject(Error('Invalid image'));return}
+    const im=new Image(),url=file?URL.createObjectURL(src):src;
+    function finish(ok){
+      im.onload=im.onerror=null;
+      if(file)URL.revokeObjectURL(url);
+      if(ok)resolve(im);else reject(Error('Unable to decode photo'));
+    }
+    im.onload=()=>finish(true);im.onerror=()=>finish(false);
+    try{im.src=url}catch{finish(false)}
   });
 }
-function photoKey(name,data){
-  let a=2166136261,b=5381;
-  for(let i=0;i<data.length;i++){
-    const c=data.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c);
-  }
-  return 'seedlingscan:5:'+name+':'+data.length+':'+(a>>>0).toString(36)+(b>>>0).toString(36);
+// Keep the existing storage keys. Hash file-backed photos one base64 chunk at
+// a time, with chunk boundaries divisible by three to avoid interior padding.
+function photoHasher(name){
+  let a=2166136261,b=5381,length=0;
+  return {update(data){
+    length+=data.length;
+    for(let i=0;i<data.length;i++){
+      const c=data.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c);
+    }
+  },key:()=> 'seedlingscan:5:'+name+':'+length+':'+(a>>>0).toString(36)+(b>>>0).toString(36)};
 }
-async function itemFor(data,name,{snap=null,demo=false,restore=false}={}){
+function photoKey(name,data){const hash=photoHasher(name);hash.update(data);return hash.key()}
+async function fileKey(name,file){
+  const hash=photoHasher(name),size=3*262144;
+  for(let i=0;i<file.size;i+=size){
+    if(activeTask?.cancelled)throw Error('Cancelled');
+    const s=await readPhoto(file.slice(i,i+size,file.type));
+    hash.update(i?s.slice(s.indexOf(',')+1):s);
+  }
+  return hash.key();
+}
+function summarizeItem(it,seeds){
+  it.count=seeds.length;
+  it.flagged=seeds.filter(needsReview).length;
+  it.openCount=seeds.filter(s=>!s.reviewed||unresolved(s)).length;
+}
+async function itemFor(data,name,{snap=null,demo=false,restore=false,key=null,photoFile=name}={}){
   const img=await decode(data);
   const c=document.createElement('canvas');c.width=100;c.height=100;
   const ratio=Math.max(100/img.width,100/img.height);
-  c.getContext('2d').drawImage(img,(100-img.width*ratio)/2,(100-img.height*ratio)/2,img.width*ratio,img.height*ratio);
-  let key=restore?photoKey(name,data):null,filename=name,restored=false;
+  let thumb;
+  try{
+    c.getContext('2d').drawImage(img,(100-img.width*ratio)/2,(100-img.height*ratio)/2,img.width*ratio,img.height*ratio);
+    thumb=c.toDataURL('image/jpeg',.78);
+  }finally{c.width=c.height=1}
+  const filename=name;
+  let restored=false;
+  if(restore&&!key)key=data instanceof Blob?await fileKey(name,data):photoKey(name,data);
   if(key){
     const saved=safeStorageGet(key)||safeStorageGet(key.replace('seedlingscan:5:','seedlingscan:4:'));
     if(saved)try{
       const o=JSON.parse(saved);snap=validate(o.state,img.width,img.height);name=typeof o.name==='string'?o.name:name;restored=true;
+      if(o.state.nameEdited==null&&name!==filename)snap.nameEdited=true;
     }catch{}
   }
   if(snap&&!restored)snap=validate(snap,img.width,img.height);
-  const str=JSON.stringify(snap||blank());
-  return {data,name,filename,demo,key,snap:str,restored,width:img.width,height:img.height,thumb:c.toDataURL('image/jpeg',.78),undoStack:[str],undoIndex:0,log:[],count:snap?.seedlings.length??null};
+  const str=JSON.stringify({...(snap||blank()),sample:name});
+  const it={data,name,filename,photoFile,demo,key,snap:str,restored,width:img.width,height:img.height,thumb,undoStack:[str],undoIndex:0,log:[],count:null};
+  if(snap)summarizeItem(it,snap.seedlings);
+  return it;
 }
 async function preparePhoto(item){
   const im=await decode(item.data);
@@ -3056,10 +3739,13 @@ async function preparePhoto(item){
 }
 function activatePrepared(i,{im,data,oriented}){
   const item=state.queue[i];
+  stopLabelRead();
   cancelGesture();
+  if(state.img&&state.img!==state.base&&state.img!==oriented.img)state.img.width=state.img.height=1;
   state.queueIndex=i;state.base=im;sampleNameInput.value=item.name;
   state.undoStack=item.undoStack;state.undoIndex=item.undoIndex;state.historyLog=item.log;
   Object.assign(state,data,oriented,{selectedId:null,fit:true});
+  updateLabelBar();
   resetFilter();setMode('select');updateUI();fitImageToCanvas();
   put('status',item.demo?'Illustrated demo · Example measurements':item.restored?'Restored local edits':item.key?'':'Save project to keep these edits');
 }
@@ -3071,40 +3757,80 @@ function loading(title){
   busy=true;dialog(title,'<progress id="progress"></progress><p id="progressDetail">Working on this device…</p>');
   $('close').disabled=true;
 }
-function done(){busy=false;closeDialog()}
+function done(){activeTask=null;busy=false;closeDialog()}
+function startTask(title,total){
+  loading(title);
+  const progress=$('progress'),button=document.createElement('button');
+  progress.max=total;progress.value=0;
+  const task=activeTask={cancelled:false,abort:null,progress,
+    cancel(){
+      if(task.cancelled||activeTask!==task)return;
+      task.cancelled=true;button.disabled=true;button.textContent='Cancelling…';
+      stopLabelRead();task.abort?.();
+    },
+    async step(i,label){
+      if(task.cancelled)return false;
+      progress.value=i;put('progressDetail',(i+1)+' / '+total+' · '+label);
+      await frame();return !task.cancelled;
+    }
+  };
+  button.id='cancelTask';button.textContent='Cancel';button.onclick=task.cancel;
+  $('dialogBody').append(button);
+  return task;
+}
 async function switchTo(i){
   if(busy)return;
   loading('Opening photo');
-  try{view('editor');await activate(i)}catch{showToast('Unable to open this photo.')}finally{done()}
+  try{view('editor');await activate(i);if(state.autoLabel)ensureLabel()}catch{showToast('Unable to open this photo.')}finally{done()}
 }
 on('btnNextImg',()=>switchTo((state.queueIndex+1)%state.queue.length));
 on('btnPrevImg',()=>switchTo((state.queueIndex+state.queue.length-1)%state.queue.length));
-sampleNameInput.oninput=()=>{if(current())persist()};
+sampleNameInput.oninput=()=>{
+  if(!current())return;
+  stopLabelRead();state.nameEdited=true;
+  current().name=sampleNameInput.value;
+  if(state.autoLabel&&state.isolate?.box)updateLabelBar();
+};
+sampleNameInput.onchange=()=>{
+  if(!current())return;
+  state.nameEdited=true;
+  const name=sampleNameInput.value.trim();
+  if(state.autoLabel&&state.isolate?.box&&!state.isolate.text&&name){
+    state.isolate={...state.isolate,text:name,suggestion:'',status:'confirmed'};
+    updateLabelBar();
+  }
+  commitHistory('Edited sample name');
+};
 async function add(files){
   if(busy||!files.length)return;
-  loading('Opening photos');
-  const batch=[],start=state.queue.length;
+  const task=startTask('Opening photos',files.length),start=state.queue.length;
+  const known=new Map(state.queue.map((it,i)=>[it.key,i]));
   let skipped=0,duplicate=-1;
-  for(const f of files){
-    put('progressDetail',f.name);$('progress').max=files.length;$('progress').value=batch.length+skipped;
-    try{
-      let url=await readPhoto(f);
-      if(!/^image\/(jpeg|png|webp)$/i.test(f.type)&&/\.(png|jpg|jpeg|webp)$/i.test(f.name)){
-        const type=f.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
-        url=url.replace(/^data:[^;]*;/,'data:image/'+type+';');
-      }
-      const item=await itemFor(url,f.name.replace(/\.[^.]+$/,'')||'Sample',{restore:true});
-      const idx=[...state.queue,...batch].findIndex(x=>x.key===item.key);
-      if(idx>=0){duplicate=idx;skipped++;continue}
-      batch.push(item);
-    }catch{skipped++}
-  }
-  state.queue.push(...batch);done();
-  if(batch.length)await switchTo(start);
-  else if(duplicate>=0)await switchTo(duplicate);
-  if(skipped)showToast(batch.length?skipped+' duplicate or unreadable file(s) skipped.':duplicate>=0?'Photo already in the queue.':'Choose a readable JPG, PNG or WebP photo.');
-  else if(batch[0]?.restored)showToast('Restored this photo’s saved edits');
-  else if(batch.length>1)showToast(batch.length+' photos added. Open Photos for batch detection.');
+  try{
+    for(let i=0;i<files.length;i++){
+      const f=files[i];
+      if(!await task.step(i,f.name))break;
+      try{
+        const ext=f.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
+        const type=/^image\/(jpeg|png|webp)$/i.test(f.type)?f.type:'image/'+ext;
+        if(!/^image\/(jpeg|png|webp)$/i.test(type)||!f.size)throw Error('Unsupported file');
+        const file=f.type===type?f:f.slice(0,f.size,type);
+        const name=f.name.replace(/\.[^.]+$/,'')||'Sample',key=await fileKey(name,file);
+        if(task.cancelled)break;
+        if(known.has(key)){duplicate=known.get(key);skipped++;continue}
+        const item=await itemFor(file,name,{key,photoFile:f.name});
+        if(task.cancelled)break;
+        known.set(key,state.queue.length);state.queue.push(item);
+      }catch{if(task.cancelled)break;skipped++}
+    }
+  }finally{done()}
+  const added=state.queue.length-start;
+  if(added)await switchTo(start);
+  else if(!task.cancelled&&duplicate>=0)await switchTo(duplicate);
+  if(task.cancelled)showToast('Import stopped. '+added+' photo(s) added.');
+  else if(skipped)showToast(skipped+' duplicate or unreadable file(s) skipped.');
+  else if(added>1)showToast(added+' photos added. Open Photos for batch detection.');
+  else if(state.queue[start]?.restored)showToast('Restored this photo’s saved edits');
 }
 fileInput.onchange=()=>{const files=[...fileInput.files];fileInput.value='';add(files)};
 function choose(){closeDialog();fileInput.click()}
@@ -3119,11 +3845,31 @@ window.addEventListener('drop',e=>{
   e.preventDefault();dragDepth=0;container.classList.remove('drag');
   if(!busy&&e.dataTransfer.files.length)add([...e.dataTransfer.files]);
 });
-function photos(){
-  const n=state.queue.length;
+function photos(page){
+  const n=state.queue.length,real=state.queue.filter(x=>!x.demo),size=40;
+  const start=Math.max(0,Math.floor((Number.isInteger(page)?page:state.queueIndex)/size)*size),end=Math.min(n,start+size);
+  const status=it=>it.demo?'Demo':!it.count?'Unmeasured':numberLabel(it.count)+(it.flagged?' · '+it.flagged+' flagged':it.openCount?' · '+it.openCount+' unchecked':' · Checked');
+  const list=state.queue.slice(start,end).map((it,j)=>{
+    const i=start+j;
+    return '<div class="queueItem"><button class="plain '+(i===state.queueIndex?'active':'')+'" data-photo="'+i+'" title="'+esc(it.photoFile||it.filename)+'"><img loading="lazy" alt="" src="'+it.thumb+'"><span>'+esc(it.name||it.filename)+'<small>'+status(it)+'</small></span></button><button class="icon" title="Remove photo" aria-label="Remove photo '+(i+1)+'" data-remove="'+i+'">'+icon('close')+'</button></div>';
+  }).join('');
   dialog('Photos ('+n+')','<button class="wide" id="queueAdd">'+icon('plus')+'Add photos</button>'+
-    (n?'<div id="queueList">'+state.queue.map((it,i)=>'<div class="queueItem"><button class="plain '+(i===state.queueIndex?'active':'')+'" data-photo="'+i+'"><img alt="" src="'+it.thumb+'"><span>'+esc(it.name||it.filename)+'<small>'+it.width+' × '+it.height+' · '+(it.count==null?'Pending':numberLabel(it.count))+'</small></span></button><button class="icon" title="Remove photo" aria-label="Remove photo '+(i+1)+'" data-remove="'+i+'">'+icon('close')+'</button></div>').join('')+'</div>':'<p>Choose one or more photos to start measuring. You can add more at any time.</p><button class="wide" id="queueDemo">'+icon('play')+'Try the illustrated demo</button>')+
-    (n>1?'<button class="wide primary" id="btnBatchAll">'+icon('scan')+'Batch detect &amp; export CSV</button><small>Existing traces are preserved. The demo is excluded.</small>':''));
+    (real.length?'<div class="batchTools"><button id="btnBatchAll" class="primary">Batch detect</button><button id="btnBatchEdit">Batch edit</button>'+
+      '<button id="btnNextReview">Next photo to review</button></div>'+
+      '<button class="wide" id="btnBatchExport">'+icon('table')+'Batch export <small>CSV / XLSX</small></button>'+
+      '<small>'+real.filter(it=>!it.count).length+' unmeasured · '+real.filter(it=>it.openCount).length+' to review · Demos excluded</small>':'')+
+    (n?'<div id="queueList">'+list+'</div>':'<p>Choose one or more photos to start measuring.</p><button class="wide" id="queueDemo">'+icon('play')+'Try the illustrated demo</button>')+
+    (n>size?'<div id="queuePages"><button id="queuePrev">Previous</button><small>'+(start+1)+'–'+end+' of '+n+'</small><button id="queueNext">Next</button></div>':''));
+  if(n>size){
+    $('queuePrev').disabled=!start;$('queueNext').disabled=end===n;
+    on('queuePrev',()=>photos(start-size));on('queueNext',()=>photos(end));
+  }
+  if(real.length){
+    on('btnBatchAll',batchDialog);on('btnBatchEdit',batchEditDialog);
+    on('btnNextReview',nextReview);on('btnBatchExport',batchExportDialog);
+    $('btnBatchEdit').disabled=!!current()?.demo||real.length<2;
+    $('btnNextReview').disabled=!real.some(it=>it.openCount);
+  }
   on('queueAdd',choose);
   if(!n)on('queueDemo',()=>{closeDialog();demo()});
   all('[data-photo]').forEach(b=>b.onclick=()=>switchTo(+b.dataset.photo));
@@ -3138,6 +3884,7 @@ function photos(){
           const prepared=await preparePhoto(replacement);
           state.queue.splice(i,1);
           view('editor');activatePrepared(Math.min(i,state.queue.length-1),prepared);
+          if(state.autoLabel)ensureLabel();
         }catch{showToast('Unable to open the next photo. Both photos are still in the queue.')}
         finally{done()}
         return;
@@ -3145,7 +3892,9 @@ function photos(){
       cancelGesture();
       state.queue.splice(i,1);
       if(!state.queue.length){
+        stopLabelRead();
         Object.assign(state,blank(),{base:null,img:null,imgW:0,imgH:0,queueIndex:-1,historyLog:[],undoStack:[],undoIndex:-1,selectedId:null,scale:1,offsetX:0,offsetY:0,fit:true});
+        updateLabelBar();
         resetFilter();setMode('select');put('status','');zoomLabel();updateUI();view('editor');
       }else{
         if(active>i)state.queueIndex--;
@@ -3153,49 +3902,172 @@ function photos(){
       }
     });
   });
-  if(n>1)on('btnBatchAll',batchDialog);
 }
-on('photos',photos);on('navLabel',photos);
+on('photos',photos);on('navLabel',photos);on('nextReviewQuick',nextReview);
+async function nextReview(){
+  if(busy)return;
+  const n=state.queue.length,start=state.queueIndex;
+  let target=-1,open=-1;
+  for(let k=1;k<n;k++){
+    const i=(start+k)%n,it=state.queue[i];
+    if(it.demo)continue;
+    if(it.flagged){target=i;break}
+    if(it.openCount&&open<0)open=i;
+  }
+  if(target<0)target=open;
+  if(target<0&&current()?.openCount&&!current().demo)target=start;
+  if(target<0){closeDialog();showToast('No queued traces need review.');return}
+  if(target!==start)await switchTo(target);
+  if(target!==state.queueIndex)return;
+  const s=reviewQueue()[0]||state.seedlings.find(s=>!s.reviewed);
+  if(s)inspect(s.id);
+}
 function batchDialog(){
   const ref=getPxPerUnit()&&!current()?.demo;
-  ask('Batch detection','Photos with no traces will use the current detection settings. Uncalibrated lengths are exported in pixels.','Run batch',()=>runBatch(!!$('share')?.checked),
-    ref?'<label><input type="checkbox" id="share">I confirm that the matching-size photos have the same image scale and ruler plane. Use this photo’s scale for their uncalibrated measurements.</label>':'');
+  dialog('Batch detect','<p>Run the current tracing settings on unmeasured photos. Existing measurements stay in place. Export separately after review.</p>'+
+    '<label><input type="checkbox" id="redetectAll">Re-detect all</label>'+
+    '<small>Re-detection replaces existing paths and manual corrections on successful scans. Each change can be undone on that photo.</small>'+
+    (ref?'<label><input type="checkbox" id="share">Share the current scale with uncalibrated photos of matching dimensions.</label><small>Only use this when camera height, zoom and ruler plane are unchanged.</small>':'')+
+    '<div class="actions"><button id="backBatch">Back</button><button class="primary" id="startBatch">Batch detect</button></div>');
+  on('backBatch',photos);
+  on('startBatch',()=>{
+    const share=!!$('share')?.checked;
+    if($('redetectAll').checked)ask('Re-detect all photos?','This can replace manual corrections. If a scan finds no seedlings, the previous measurements are kept.','Re-detect all',()=>runBatch(share,true));
+    else return runBatch(share,false);
+  });
 }
-async function runBatch(share){
-  const origin=state.queueIndex,width=state.imgW,height=state.imgH,allRows=[];
-  const pxPerMm=getPxPerUnit()/mmPerUnit();
-  const source=sampleNameInput.value.trim()||current()?.filename||'Reference photo';
-  const failures=[];
-  let empty=0,cancelled=false;
-  loading('Analyzing photos');$('progress').max=state.queue.length;
+async function runBatch(share=false,redetect=false){
+  if(busy)return;
+  const origin=state.queueIndex,width=state.imgW,height=state.imgH;
+  const pxPerMm=getPxPerUnit()/mmPerUnit(),source=sampleNameInput.value.trim()||current()?.filename||'Reference photo';
+  const jobs=[];
+  state.queue.forEach((it,i)=>{if(!it.demo&&(redetect||!it.count||share))jobs.push(i)});
+  if(!jobs.length){closeDialog();showToast('All photos already have traces.');return}
+  const failures=[],task=startTask('Detecting seedlings',jobs.length);
+  let scanned=0,empty=0,unconfirmed=0;
   try{
-    for(const [i,it] of state.queue.entries()){
-      if(it.demo)continue;
-      put('progressDetail',it.name);$('progress').value=i;await frame();
+    for(let k=0;k<jobs.length;k++){
+      const i=jobs[k],it=state.queue[i];
+      if(!await task.step(k,it.name||it.filename))break;
       try{
-        await activate(i);
-        if(!state.seedlings.length)await runAutoDetect(true);
+        if(i!==state.queueIndex)await activate(i);
+        if(task.cancelled)break;
+        if(redetect||!state.seedlings.length){
+          if(state.autoLabel){
+            const pending=ensureLabel(false,true);
+            if(pending){
+              const skip=document.createElement('button');
+              skip.textContent='Skip text reading';skip.onclick=()=>stopLabelRead();
+              $('dialogBody').append(skip);
+              try{await pending}finally{skip.remove()}
+            }
+            if(!state.isolate?.text)unconfirmed++;
+          }
+          if(task.cancelled)break;
+          const count=await runAutoDetect(true);
+          if(count)scanned++;else empty++;
+        }
+        if(task.cancelled)break;
         if(share&&pxPerMm>0&&!getPxPerUnit()&&width===state.imgW&&height===state.imgH){
           state.sharedScale={pxPerMm,source};state.scaleSource=null;commitHistory('Applied shared scale');
         }
-        it.count=state.seedlings.length;
-        if(!it.count)empty++;
-        for(const row of rows())allRows.push(row);
+        summarizeItem(it,state.seedlings);
       }catch(err){
-        if(err.code==='SCAN_CANCELLED'){cancelled=true;break}
+        if(task.cancelled||err.code==='SCAN_CANCELLED')break;
         failures.push(it.name||it.filename||'Photo '+(i+1));
       }
-      $('progress').value=i+1;
+      task.progress.value=k+1;
     }
-    if(allRows.length)csv(allRows,'seedlingscan_batch.csv');
   }finally{
-    try{await activate(origin)}catch{failures.push('original photo')}
+    try{if(state.queueIndex!==origin)await activate(origin)}catch{failures.push('Original photo could not reopen')}
     finally{done()}
   }
-  if(failures.length){
-    dialog('Batch results','<p>'+esc(numberLabel(allRows.length))+' exported'+(cancelled?' before canceling':'')+'. The following photos could not be completed.</p><ul>'+
-      failures.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>');
-  }else showToast(numberLabel(allRows.length)+(cancelled?' exported before canceling.':' measured.')+(empty?' No traces in '+empty+' photo(s).':''));
+  const review=state.queue.filter(it=>!it.demo&&it.openCount).length;
+  dialog(task.cancelled?'Detection stopped':'Detection results','<p>'+scanned+' photo(s) measured. '+review+' to review.'+
+    (empty?' No new traces on '+empty+' photo(s).':'')+(unconfirmed?' Check '+unconfirmed+' label(s).':'')+'</p>'+
+    (failures.length?'<p>Could not complete</p><ul>'+failures.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+
+    '<div class="actions"><button id="batchPhotos">Photos</button><button id="batchReview" class="primary">Next photo to review</button></div>');
+  $('batchReview').disabled=!review;
+  on('batchPhotos',photos);on('batchReview',nextReview);
+}
+function batchEditDialog(){
+  const source=state;
+  dialog('Apply to other photos','<p>Copy selected settings from '+esc(sampleNameInput.value||current().filename)+'. Undo is available separately on each target photo.</p>'+
+    '<label><input type="checkbox" id="copyArea">Scan area</label><small>Uses the same relative rectangle, scaled to the target photo.</small>'+
+    '<label><input type="checkbox" id="copyReference">Reference length</label><small>Copies the physical length and keeps each photo’s display unit. Existing ruler lines will be recalibrated. A length alone cannot calibrate a photo.</small>'+
+    '<label><input type="checkbox" id="copyLine">Ruler line and reference length</label><small>Replaces calibration only on matching oriented dimensions. Verify identical camera height, zoom, framing and ruler plane first.</small>'+
+    '<div class="actions"><button id="editBack">Back</button><button class="primary" id="editApply">Apply to others</button></div>');
+  $('copyArea').disabled=!source.roi;$('copyLine').disabled=source.calPoints.length!==2;
+  const sync=()=>{$('editApply').disabled=!['copyArea','copyReference','copyLine'].some(id=>$(id).checked)};
+  for(const id of ['copyArea','copyReference','copyLine'])$(id).onchange=sync;
+  sync();on('editBack',photos);on('editApply',()=>applyToQueue({area:$('copyArea').checked,reference:$('copyReference').checked,line:$('copyLine').checked}));
+}
+function saveOtherEdit(it,d){
+  const snap=JSON.stringify(d);
+  if(snap===it.snap)return false;
+  it.undoStack=it.undoStack.slice(0,it.undoIndex+1);it.undoStack.push(snap);
+  if(it.undoStack.length>80)it.undoStack.shift();
+  it.undoIndex=it.undoStack.length-1;it.snap=snap;
+  it.log.unshift({snap,label:'Applied batch settings',info:'Scan area or scale updated'});
+  it.log.length=Math.min(30,it.log.length);
+  if(it.key)safeStorageSet(it.key,JSON.stringify({name:it.name,state:d}));
+  return true;
+}
+async function applyToQueue({area,reference,line}){
+  if(busy||!current()||current().demo)return;
+  const targets=state.queue.filter(it=>it!==current()&&!it.demo);
+  const task=startTask('Applying settings',targets.length);
+  let changed=0,skipped=0;
+  try{
+    for(let i=0;i<targets.length;i++){
+      const it=targets[i];if(!await task.step(i,it.name))break;
+      const d=JSON.parse(it.snap),odd=d.turns%2,w=odd?it.height:it.width,h=odd?it.width:it.height;
+      if(area&&state.roi){
+        const r=state.roi,sx=w/state.imgW,sy=h/state.imgH;
+        d.roi={x:r.x*sx,y:r.y*sy,w:r.w*sx,h:r.h*sy};
+      }
+      const matching=w===state.imgW&&h===state.imgH;
+      const copy=line&&matching&&state.calPoints.length===2;
+      if(line&&!copy)skipped++;
+      if(copy){
+        d.calPoints=state.calPoints.map(p=>({...p}));d.scaleSource='copied';d.sharedScale=null;
+      }
+      if(reference||copy){
+        if(!copy&&d.referenceMm!==state.referenceMm&&d.calPoints.length===2)d.scaleSource='manual';
+        d.referenceMm=state.referenceMm;d.knownLength=d.referenceMm/mmPerUnit(d.unit);
+      }
+      if(saveOtherEdit(it,d))changed++;
+    }
+  }finally{done()}
+  showToast((task.cancelled?'Stopped. ':'')+changed+' photo(s) updated.'+(skipped?' Ruler skipped on '+skipped+' size mismatch(es).':''));
+}
+function batchExportDialog(){
+  const items=state.queue.filter(it=>!it.demo),n=items.filter(it=>it.count>0).length;
+  dialog('Batch export','<p>'+n+' of '+items.length+' photos have traces. Photos without measurements and demos are skipped. Each row carries its own unit and scale.</p>'+
+    '<button class="wide" id="batchCsv">Spreadsheet <small>CSV</small></button><button class="wide" id="batchXlsx">Excel workbook <small>XLSX</small></button><button id="exportBack">Back to photos</button>');
+  for(const id of ['batchCsv','batchXlsx'])$(id).disabled=!n;
+  on('batchCsv',()=>batchExport('csv'));on('batchXlsx',()=>batchExport('xlsx'));on('exportBack',photos);
+}
+async function batchExport(format){
+  if(busy)return;
+  const items=state.queue.filter(it=>!it.demo&&it.count);
+  if(!items.length){closeDialog();showToast('No measured photos to export.');return}
+  const task=startTask('Preparing '+format.toUpperCase(),items.length),parts=[],xlsx=format==='xlsx';
+  let count=0;
+  try{
+    for(let i=0;i<items.length;i++){
+      const it=items[i];if(!await task.step(i,it.name))return;
+      const data=rows(it.name,JSON.parse(it.snap),it);
+      if(xlsx){for(const r of data)parts.push(r)}
+      else parts.push(new Blob([csvChunk(data,count===0)]));
+      count+=data.length;
+    }
+    if(task.cancelled)return;
+    if(xlsx)excel(parts,'seedlingscan_batch.xlsx');
+    else downloadBlob(new Blob(['\ufeff',...parts],{type:'text/csv;charset=utf-8'}),'seedlingscan_batch.csv');
+    showToast(numberLabel(count)+' exported from '+items.length+' photos.');
+  }catch{showToast('Export failed. Try CSV or save a project.')}
+  finally{done()}
 }
 // Synthetic demonstration with a visible reference line and no external assets.
 async function demo(){
@@ -3243,15 +4115,20 @@ function spreadsheetText(value){
   const text=String(value??'');
   return /^\s*[=+\-@＝＋－＠]/u.test(text)?"'"+text:text;
 }
-function safeCell(value){
-  return spreadsheetText(String(value??'').replace(/[\r\n\t]/g,' '));
+function safeCell(value,csvMode=false){
+  csvMode=csvMode===true;
+  if(typeof value==='number')return Number.isFinite(value)?String(value):'';
+  if(value==null)return '';
+  const text=String(value);
+  const clean=spreadsheetText(csvMode?text.replace(/\r\n?|\n/g,'\r\n'):text.replace(/[\r\n\t]/g,' '));
+  return csvMode?'"'+clean.replace(/"/g,'""')+'"':clean;
+}
+function csvChunk(data,withHeader){
+  const headers=Object.keys(data[0]),line=values=>values.map(v=>safeCell(v,true)).join(',')+'\r\n';
+  return (withHeader?line(headers):'')+data.map(row=>line(headers.map(key=>row[key]))).join('');
 }
 function csv(data,name){
-  if(!data.length)return;
-  const cell=value=>typeof value==='number'?(Number.isFinite(value)?String(value):''):value==null?'':'"'+spreadsheetText(value).replace(/"/g,'""')+'"';
-  const headers=Object.keys(data[0]);
-  const text=[headers.map(cell).join(','),...data.map(row=>headers.map(key=>cell(row[key])).join(','))].join('\r\n');
-  downloadBlob(new Blob(['\ufeff',text],{type:'text/csv;charset=utf-8'}),name);
+  if(data.length)downloadBlob(new Blob(['\ufeff',csvChunk(data,true)],{type:'text/csv;charset=utf-8'}),name);
 }
 function json(data,name){downloadBlob(new Blob([JSON.stringify(data)],{type:'application/json'}),name)}
 function zip(files){
@@ -3309,10 +4186,18 @@ function annotated(){
   }catch{c.width=c.height=1;showToast('Could not create the annotated image.')}
 }
 on('export',()=>{
-  const data=rows(),name=safeFilename()+'_measurements';
+  const data=rows();
   const btn=(suffix,label,filetype,image=false)=>'<button class="wide" id="btnExport'+suffix+'" '+(!image&&!data.length?'disabled':'')+'>'+icon(image?'photos':suffix==='Json'?'file':'table')+label+'<small>'+filetype+'</small></button>';
-  dialog('Export','<p>'+esc(sampleNameInput.value||'Current photo')+' · '+numberLabel(data.length)+' · '+unit()+'</p>'+btn('Csv','Spreadsheet','CSV')+btn('Xlsx','Excel workbook','XLSX')+btn('Json','Measurement data','JSON')+btn('Img','Annotated photo','PNG',true)+'<small>Exports include every measurement in the current photo. Save a project to reopen editable traces.</small>');
-  const actions={Csv:()=>csv(data,name+'.csv'),Xlsx:()=>excel(data,name+'.xlsx'),Json:()=>json({sample:sampleNameInput.value,unit:unit(),scale:{source:scaleProvenance(),pxPerMm:getPxPerUnit()?getPxPerUnit()/mmPerUnit():null},seedlings:data},name+'.json'),Img:annotated};
+  dialog('Export','<p>'+esc(sampleNameInput.value||'Current photo')+' · '+numberLabel(data.length)+' · '+unit()+'</p>'+btn('Csv','Spreadsheet','CSV')+btn('Xlsx','Excel workbook','XLSX')+btn('Json','Measurement data','JSON')+btn('Img','Annotated photo','PNG',true)+(state.queue.length>1?'<button class="wide" id="exportQueue">Batch export <small>CSV / XLSX</small></button>':'')+'<small>Exports include every measurement in the current photo. Save a project to reopen editable traces.</small>');
+  if(state.queue.length>1)on('exportQueue',batchExportDialog);
+  // Recognition can finish while this menu is open. Read names and rows together.
+  const actions={
+    Csv:()=>csv(rows(),safeFilename()+'_measurements.csv'),
+    Xlsx:()=>excel(rows(),safeFilename()+'_measurements.xlsx'),
+    Json:()=>json({sample:sampleNameInput.value,...(state.isolate&&(state.autoLabel||state.isolate.text)?{isolate:state.isolate}:{}),
+      unit:unit(),scale:{source:scaleProvenance(),pxPerMm:getPxPerUnit()?getPxPerUnit()/mmPerUnit():null},seedlings:rows()},safeFilename()+'_measurements.json'),
+    Img:annotated
+  };
   for(const [id,fn] of Object.entries(actions))on('btnExport'+id,()=>{closeDialog();fn()});
 });
 async function copyData(numbers){
@@ -3327,42 +4212,62 @@ on('copy',()=>{
   dialog('Copy measurements','<p>Copy the rows currently shown in the table in their displayed order.</p><button class="wide" id="btnCopyTable">All columns with headers</button><button class="wide" id="btnCopyNumbers">Shoot and root values only</button>');
   on('btnCopyTable',()=>{closeDialog();copyData(false)});on('btnCopyNumbers',()=>{closeDialog();copyData(true)});
 });
-on('btnSaveProject',()=>{
-  if(!current())return;
+on('btnSaveProject',async()=>{
+  if(!current()||busy)return;
   if(state.manualDraft?.seed||state.calDraft.length||state.dragTarget){
     showToast('Finish or cancel the current drawing before saving.');return;
   }
-  const items=state.queue.map(it=>({sample:it.name,filename:it.filename,image:it.data,state:JSON.parse(it.snap),demo:it.demo}));
-  json({app:'SeedlingScan',version:5,active:state.queueIndex,settings:settings(),photos:items},(items.length>1?'SeedlingScan_'+items.length+'_photos':safeFilename())+'.seedlingscan.json');
-  showToast('Project download started · '+items.length+' photo'+(items.length===1?'':'s'));
+  const count=state.queue.length,task=startTask('Saving project',count);
+  try{
+    if(labelJob)await labelJob.promise;
+    const header={app:'SeedlingScan',version:5,active:state.queueIndex,settings:settings()};
+    const parts=[JSON.stringify(header).slice(0,-1)+',"photos":['];
+    for(let i=0;i<count;i++){
+      const it=state.queue[i];
+      if(!await task.step(i,it.name))return;
+      const image=it.data instanceof Blob?await readPhoto(it.data):it.data;
+      if(task.cancelled)return;
+      const meta=JSON.stringify({sample:it.name,filename:it.filename,photoFile:it.photoFile,demo:it.demo}).slice(0,-1);
+      parts.push(new Blob([i?',':'',meta,',"image":',JSON.stringify(image),',"state":',it.snap,'}']));
+    }
+    parts.push(']}');
+    downloadBlob(new Blob(parts,{type:'application/json'}),(count>1?'SeedlingScan_'+count+'_photos':safeFilename())+'.seedlingscan.json');
+    showToast('Project download started · '+count+' photo'+(count===1?'':'s'));
+  }catch{showToast(task.cancelled?'Save cancelled.':'Could not save this project. Verify the source files are still available.')}
+  finally{done()}
 });
 on('btnLoadProject',()=>$('projectInput').click());
 $('projectInput').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||busy)return;
-  loading('Opening project');
+  const task=startTask('Opening project',1);
   try{
-    const o=JSON.parse(await f.text());
-    if(o.app!=='SeedlingScan'||![3,4,5].includes(o.version))throw Error();
+    const o=validate(JSON.parse(await f.text()));
     const list=o.version===3?[o]:o.photos;
     if(!Array.isArray(list)||!list.length)throw Error();
     const items=[];
-    for(const p of list){
+    task.progress.max=list.length;
+    for(let i=0;i<list.length;i++){
+      const p=list[i];
+      if(!await task.step(i,typeof p.sample==='string'?p.sample:'Photo'))return;
       const name=typeof p.sample==='string'?p.sample.slice(0,180):'Sample';
       if(!p.state)throw Error('Missing photo state');
-      const item=await itemFor(p.image,name,{snap:p.state,demo:!!p.demo});
+      const legacyName=p.state.nameEdited==null&&typeof p.filename==='string'&&!!p.filename&&p.filename!==name;
+      const item=await itemFor(p.image,name,{snap:legacyName?{...p.state,nameEdited:true}:p.state,demo:!!p.demo});
       item.filename=typeof p.filename==='string'&&p.filename.trim()?p.filename.slice(0,180):name||'Sample';
+      item.photoFile=typeof p.photoFile==='string'&&p.photoFile?p.photoFile.slice(0,1024):item.filename;
       items.push(item);
     }
     const pos=state.queue.length,active=Number.isInteger(o.active)&&o.active>=0&&o.active<items.length?o.active:0;
     const prepared=await preparePhoto(items[active]);
-    state.queue.push(...items);
-    configure(o.version===3?{bgMode:o.bgMode}:o.settings||{});
+    if(task.cancelled)return;
+    for(const item of items)state.queue.push(item);
+    configure(o.settings);
     view('editor');activatePrepared(pos+active,prepared);
+    if(state.autoLabel)ensureLabel();
     showToast(pos?'Project added to Photos':'Project opened');
   }catch{showToast('Unable to open this project. Choose a SeedlingScan project with embedded photos.')}
   finally{done()}
 };
-
 // Detect a meeting of two drawn centerlines. This is only a suggestion for a
 // manual decision. The displayed pair is the exact geometry committed on approval.
 function projectSegment(p,a,b){
@@ -3542,8 +4447,13 @@ function shortcuts(){
 on('keys',shortcuts);on('mobileHelp',()=>$('btnHelp').click());
 on('btnHelp',()=>{
   dialog('Using SeedlingScan','<p><b>1. Choose photos.</b> Add one or more JPG, PNG or WebP files. Open Photos to switch samples, remove a photo or run a batch.</p>'+
+  '<p><b>Batch workflow.</b> Open Photos and select Batch detect to scan unmeasured photos. Re-detect all can replace manual corrections. Batch edit copies a relative scan area, physical reference length or matching-size ruler line. Verify camera height and framing before copying calibration.</p>'+
+  '<p>Next photo to review prioritizes flagged paths, then unchecked paths. Batch export creates one CSV or Excel workbook from current edits in queue order. Demos and empty photos are skipped. Check Unit and Scale_px_per_unit before pooling measurements. Pixel rows have a blank scale.</p>'+
   '<p><b>2. Set a scale.</b> Enter a known distance and use Draw ruler to mark both ends on the photo. Lengths stay in pixels until calibrated. Switching units converts the reference length. Fit ticks can refine a line drawn along evenly spaced ruler marks. Confirm the endpoints and distance first.</p>'+
-  '<p><b>3. Find seedlings.</b> Choose Enhanced to follow bends and crossings, Fine for thin roots in larger images, or Classic for the legacy first-arrival tracer. Pick the background. To exclude a ruler or clutter, use Set scan area. Select Auto-detect or add each seed manually.</p>'+
+  '<p><b>3. Find seedlings.</b> Pick the background. Choose Enhanced for bends and crossings, Fine detail for thin roots in large photos, or Classic for the legacy tracer. Set scan area can exclude rulers or clutter. Run Auto-detect or add each seed manually.</p>'+
+  '<p><b>Custom detection.</b> Lower root contrast or the faint-root ratio to include fainter lines. The gap limit uses scan pixels and 0 disables root bridging. Lower shoot greenness and saturation for pale tissue, or reduce hue for yellow-green shoots. Check for extra traces after rescanning.</p>'+
+  '<p><b>Isolate labels.</b> Switch on Auto-detect isolate label to find one bright strip per photo. The scanner also looks for a lid around the tape and a light ruler at the image edge. Review the purple exclusions and turn off incorrect masks. Draw a replacement with Mark label. Existing paths stay in place until you rescan.</p>'+
+  '<p>Online, text reading downloads Tesseract.js and language files. Verify every name, especially handwriting. Tap the crop beside the sample name to confirm or correct it offline. Editing a sample name separately keeps the saved isolate. Batch export flags unread labels and keeps the current sample names.</p>'+
   '<p><b>4. Review every path.</b> Drag a point to move it. Double-click a line to bend it or use + Point. Tap a seed or table row to redraw its shoot or root. Scroll or pinch to zoom. Tap Review or Check to inspect a measurement. Where two drawn roots meet, you can preview and swap their tips.</p>'+
   '<p><b>5. Check the figures.</b> Total length adds the two paths. Unresolved lengths and incomplete totals are blank. Use Check to mark a verified absence as zero. Means use available measurements, including flagged traces. Review flags are heuristics, so inspect unflagged paths too.</p>'+
   '<p><b>6. Save your work.</b> Save project includes all queued photos and committed measurements. History lasts for this session. If local storage is available, reopening the same photo can restore edits. Project files open alongside existing photos.</p>'+
