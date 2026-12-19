@@ -328,6 +328,7 @@ progress{width:100%}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 
+#boostHint{background:var(--tint);color:var(--green);padding:8px 10px;border-radius:8px;line-height:1.4;margin:6px 0}#boostHint:not(.hidden){display:block}.boostMark{display:block;font-size:10px;color:var(--green);font-weight:650}
 #tracer{max-width:126px;height:32px;font-size:13px;font-weight:700;color:var(--green);padding:0 7px;background:var(--tint);border-color:var(--line)}
 #reviewHint{padding:8px 12px;font-size:12px;line-height:1.4;color:var(--ink);background:var(--soft);border-top:1px solid var(--line);border-left:4px solid #df9c30;overflow-wrap:anywhere}
 #reviewTrace{border:1px solid var(--line);color:var(--green)}
@@ -459,7 +460,8 @@ progress{width:100%}
     </section>
     <section class="card pad">
       <h2><svg aria-hidden="true" class="ico scan"><use href="#i-scan"/></svg>Detection<span class="spacer"></span><button class="icon" id="reset" title="Restore default detection settings" aria-label="Restore detection defaults"><svg aria-hidden="true" class="ico reset"><use href="#i-reset"/></svg></button></h2>
-      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer. Custom lets you tune roots and shoots."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic</option><option value="custom">Custom</option></select></div>
+      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer. Custom lets you tune roots and shoots. Boost uses multi-stage open-source CV and may take longer."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic</option><option value="custom">Custom</option><option value="boost">Boost</option></select></div>
+      <small id="boostHint" class="hidden"><b>Boost · offline CV</b> Multi-scale roots, glare filtering and crossing checks. Scans may take longer. Check flagged tips before export.</small>
       <section id="customDetection" class="hidden" aria-labelledby="customTitle">
         <div class="cap"><strong id="customTitle">Custom Detection</strong><button id="resetCustom" class="plain">Reset custom</button></div>
         <fieldset>
@@ -885,7 +887,7 @@ function validate(o,width,height){
     const seed=point(s.seed),shoot=path(s.shoot),root=path(s.root);
     const absent={shoot:!shoot.length&&s.absent?.shoot===true,root:!root.length&&s.absent?.root===true};
     return {id:s.id,seed,shoot,root,confidence:Number.isFinite(s.confidence)?clamp(s.confidence,0,100):0,isManual:!!s.isManual,
-      method:['Enhanced','Manual','Custom'].includes(s.method)?s.method:'Classic',
+      method:['Enhanced','Manual','Custom','Boost'].includes(s.method)?s.method:'Classic',
       reviewed:s.reviewed===true&&(shoot.length>0||absent.shoot)&&(root.length>0||absent.root),absent,
       dense:{root:!!s.dense?.root,shoot:!!s.dense?.shoot},
       notes:s.notes?Object.fromEntries(['seed','shoot','root'].map(k=>[k,Array.isArray(s.notes[k])?s.notes[k].filter(t=>typeof t==='string').slice(0,10).map(t=>t.slice(0,60)):[]])):null};
@@ -1117,7 +1119,107 @@ new ResizeObserver(resizeCanvas).observe(container);
       
 // Build a branch graph. A pixel at a crossing has no permanent owner.
 // Costs choose plausible routes, while coordinates alone determine measured length.
-function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,rootGap=null,excluded=null){
+// Boost is independent JavaScript. No third-party binaries, weights or source are embedded.
+// Local mean subtraction with a validity-weighted rolling window, polarity corrected
+// for light paper. Similar in purpose to PlantCV background_subtraction.py (MPL-2.0),
+// but estimates the background in one frame instead of requiring a reference photo.
+function* boostRidges(lum,valid,seeds,green,glare,mask,strength,w,h,scale,hi,light){
+  const n=w*h,r=Math.ceil(10*scale),side=2*r+1,sign=light?-1:1;
+  // Two image-sized float planes. Column accumulators avoid a full integral image.
+  const signal=new Float32Array(n),scratch=new Float32Array(n);
+  const sums=new Int32Array(w),counts=new Int32Array(w);
+  function row(y,delta){
+    if(y<0||y>=h)return;
+    for(let x=0,i=w*y;x<w;x++,i++)if(valid[i]){
+      sums[x]+=delta*lum[i];counts[x]+=delta;
+    }
+  }
+  for(let y=0;y<r;y++)row(y,1);
+  for(let y=0;y<h;y++){
+    if(!(y%32))yield;
+    row(y+r,1);row(y-r-1,-1);
+    let total=0,count=0;
+    for(let x=0;x<Math.min(r,w);x++){total+=sums[x];count+=counts[x]}
+    for(let x=0,i=y*w;x<w;x++,i++){
+      if(x+r<w){total+=sums[x+r];count+=counts[x+r]}
+      if(x>r){total-=sums[x-r-1];count-=counts[x-r-1]}
+      if(!valid[i]||!count||seeds[i]||green[i])continue;
+      const bg=total/count,value=sign*(lum[i]-bg);
+      // Broad, bright neutral reflections. Preserve isolated white lines on dark paper.
+      if(glare[i]||(!light&&bg>185&&lum[i]>225&&value<40)){
+        glare[i]=1;mask[i]=strength[i]=0;continue;
+      }
+      if(count>=side*side*.36)signal[i]=Math.min(2*hi,Math.max(-hi,value));
+    }
+  }
+  // 2-D Frangi-style anisotropy and energy (scikit-image 0.25.2 filters/ridges.py,
+  // BSD-3-Clause). Discrete binomial scales and local contrast gates are ours.
+  // [1 2 1]/4 per axis has variance 1/2 per pass. Evaluate after passes 1 and 3.
+  const floor=Math.max(3,hi*.18),gamma=Math.max(1.25,.075*hi);
+  for(let pass=1;pass<=3;pass++){
+    for(let y=1;y<h-1;y++){
+      if(!(y%64))yield;
+      for(let i=y*w+1,end=i+w-2;i<end;i++)scratch[i]=(signal[i-1]+2*signal[i]+signal[i+1])*.25;
+    }
+    for(let y=1;y<h-1;y++){
+      if(!(y%64))yield;
+      for(let i=y*w+1,end=i+w-2;i<end;i++)signal[i]=(scratch[i-w]+2*scratch[i]+scratch[i+w])*.25;
+    }
+    if(pass===2)continue;
+    for(let y=3;y<h-3;y++){
+      if(!(y%32))yield;
+      for(let x=3,i=y*w+3;x<w-3;x++,i++){
+        const v=signal[i];
+        if(v<floor*.43||!valid[i]||glare[i]||green[i]||seeds[i]||strength[i]>=70)continue;
+        const a=signal[i-1]-2*v+signal[i+1],c=signal[i-w]-2*v+signal[i+w];
+        const b=(signal[i+w+1]+signal[i-w-1]-signal[i+w-1]-signal[i-w+1])*.25;
+        if(a+c>=0)continue;
+        const spread=Math.sqrt((a-c)**2+4*b*b);
+        const major=(a+c-spread)*.25*pass,minor=(a+c+spread)*.25*pass;
+        if(major>-.5)continue;
+        const ratio=minor/major,energy=major*major+minor*minor;
+        const response=Math.exp(-2*ratio*ratio)*(1-Math.exp(-energy/(2*gamma*gamma)));
+        if(response<.075)continue;
+        // Quantize the most negative eigenvector to four normal axes. Demand
+        // both darker flanks, so a broad edge or a transparent boundary cannot qualify.
+        const step=Math.abs(a-c)>2*Math.abs(b)?(a<c?1:w):(b>0?w-1:w+1);
+        const d=step*(pass===1?2:3);
+        if(!valid[i-d]||!valid[i+d]||!valid[i-step]||!valid[i+step])continue;
+        const lift=Math.min(sign*(lum[i]-lum[i-d]),sign*(lum[i]-lum[i+d]));
+        if(lift<floor||sign*(lum[i]-lum[i-step])< -1||sign*(lum[i]-lum[i+step])< -1)continue;
+        mask[i]=1;strength[i]=Math.min(155,Math.round(46+70*response+40*Math.min(1,lift/hi)));
+      }
+    }
+  }
+}
+// Normal-direction quadratic interpolation over the three intensity samples.
+// Only refine supported internal peaks. Never move a seed, endpoint or bridge.
+function refineCenter(points,w,h,mask,{lum,sign}){
+  function sample(x,y){
+    const a=Math.floor(x),b=Math.floor(y),i=b*w+a,fx=x-a,fy=y-b;
+    return (1-fy)*((1-fx)*lum[i]+fx*lum[i+1])+fy*((1-fx)*lum[i+w]+fx*lum[i+w+1]);
+  }
+  return points.map((p,i)=>{
+    if(i<3||i+3>=points.length||p.x<2||p.y<2||p.x>=w-2||p.y>=h-2||!mask[p.y*w+p.x])return p;
+    const a=points[i-3],b=points[i+3],length=Math.hypot(b.x-a.x,b.y-a.y);
+    if(length<3||length>9)return p;
+    const x=(a.y-b.y)/length,y=(b.x-a.x)/length;
+    const left=sign*sample(p.x-x,p.y-y),mid=sign*lum[p.y*w+p.x],right=sign*sample(p.x+x,p.y+y);
+    const bend=2*mid-left-right;
+    if(bend<3||mid<Math.max(left,right))return p;
+    const offset=Math.max(-.45,Math.min(.45,(right-left)/(2*bend)));
+    return {x:p.x+x*offset,y:p.y+y*offset};
+  });
+}
+function drainSteps(iterator){
+  let step;
+  do{step=iterator.next()}while(!step.done);
+  return step.value;
+}
+function traceRGB(input){return drainSteps(rgbSteps(input))}
+function traceNetwork(...args){return drainSteps(networkSteps(...args))}
+
+function* networkSteps(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,rootGap=null,excluded=null,boost=null){
   const n=w*h, at=k=>({x:k%w,y:Math.floor(k/w)}), diag=Math.SQRT2;
   const delta=[1,w,-1,-w,w+1,w-1,-w-1,1-w];
   const xy=(x,y)=>y*w+x;
@@ -1135,17 +1237,32 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
           skeleton[xy(x,y)]=0;cut[xy(x,y)]=i+1;
         }
   });
-  for(let i=w;i<n-w;i++)if(skeleton[i])pixels.push(i);
+  for(let i=w;i<n-w;i++)if(skeleton[i]){
+    pixels.push(i);
+    if(boost&&pixels.length>380000)throw Error("Dense mask. Reduce the scan area or raise contrast.");
+  }
   // Sparse Zhang-Suen updates with simultaneous deletion within each half step.
   let incomplete=false;
   for(let iter=0;iter<64;iter++){
     let changes=0;
     for(let step=0;step<2;step++){
+      if(boost)yield;
       const remove=[];
       for(const i of pixels){
         if(!skeleton[i])continue;
         const a=skeleton[i-w],b=skeleton[i-w+1],c=skeleton[i+1],d=skeleton[i+w+1],
           e=skeleton[i+w],f=skeleton[i+w-1],g=skeleton[i-1],j=skeleton[i-w-1];
+        if(boost){
+          // Guo-Hall two-subiteration thinning. Independently expressed from the
+          // connectivity tests in scikit-image 0.25.2 morphology/_skeletonize.py
+          // (BSD-3-Clause). E, NE, N, NW, W, SW, S, SE. Preserve diagonal tips.
+          const rings=(1-c)*(b|a)+(1-a)*(j|g)+(1-g)*(f|e)+(1-e)*(d|c);
+          if(rings!==1)continue;
+          const pairs=Math.min((b|c)+(j|a)+(f|g)+(d|e),(b|a)+(j|g)+(f|e)+(d|c));
+          if(pairs<2||pairs>3)continue;
+          if(step?g&&(f||e||!j):c&&(b||a||!d))continue;
+          remove.push(i);continue;
+        }
         const sum=a+b+c+d+e+f+g+j;
         if(sum<2||sum>6)continue;
         if(step?(a*c*g||a*e*g):(a*c*e||c*e*g))continue;
@@ -1166,11 +1283,35 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
     }
     return a;
   }
+  // Short terminal segment test inspired by PlantCV morphology/prune.py (MPL-2.0)
+  // and Skan csr.py (BSD-3-Clause). One simultaneous pass preserves junctions,
+  // whole short organs, border tips, and attachments next to the seed disk.
+  if(boost){
+    const drop=[],limit=(shoot?2.5:3.5)*scale;
+    let seen=0;
+    for(const i of pixels){
+      if(!(++seen%12000))yield;
+      if(!skeleton[i]||adj(i).length!==1)continue;
+      const p=at(i);
+      if(Math.min(p.x,p.y,w-1-p.x,h-1-p.y)<3||seeds.some(s=>Math.hypot(p.x-s.cx,p.y-s.cy)<s.radius+limit))continue;
+      let last=-1,k=i,len=0;
+      const run=[];
+      while(len<=limit){
+        const a=adj(k);
+        if(a.length>=3){drop.push(...run);break}
+        const next=a.find(j=>j!==last);
+        if(next==null)break;
+        run.push(k);len+=near(at(k),at(next));last=k;k=next;
+      }
+    }
+    for(const i of drop)skeleton[i]=0;
+  }
+
   const nodes=new Map(),edges=[];
   for(const i of pixels)if(skeleton[i]){
     const d=adj(i).length;
     if(d!==2&&d>0)nodes.set(i,{i,pt:at(i),links:[],degree:d});
-    if(nodes.size>32000)throw Error('Too many branches. Crop the scan area or raise root contrast.');
+    if(nodes.size>(boost?14000:32000))throw Error('Too many branches. Crop the scan area or raise root contrast.');
   }
   // Estimate directions several pixels away from the junction. This reduces grid jitter.
   function addEdge(path,gap=false){
@@ -1206,7 +1347,9 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
     u.links.push({edge:e,to:v,out:a,back:b,rev:false,index:2*e.id});
     v.links.push({edge:e,to:u,out:b,back:a,rev:true,index:2*e.id+1});
   }
+  let work=0;
   for(const u of nodes.values()){
+    if(boost&&!(++work%384))yield;
     for(const start of adj(u.i)){
       const path=[u.i,start];let prev=u.i,k=start;
       while(!nodes.has(k)&&path.length<=pixels.length){
@@ -1235,6 +1378,7 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
   const free=new Map(tips.map(t=>[t.i,t]));
   const gapRadius=!shoot&&Number.isFinite(rootGap)?Math.max(0,Math.min(12,Math.round(rootGap))):Math.min(12,Math.max(3,Math.ceil(scale*5)));
   for(const t of tips){
+    if(boost&&!(++work%192))yield;
     if(t.links.length!==1||t.links[0].edge.length<3)continue;
     let best=null,dMin=gapRadius+.01;
     const x=t.pt.x,y=t.pt.y;
@@ -1254,10 +1398,11 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
   const branches=t=>t.links.length>2;
   const shared=e=>branches(e.u)&&branches(e.v)&&e.length<Math.max(10,scale*32);
   const loopBlocked=new Set();
-  const candidateLists=seeds.map((s,si)=>{
+  function* pathsForSeed(s,si){
     const origin={x:s.cx,y:s.cy},best=new Map(),heap=[],candidates=[];
     const keyOf=o=>2*edges.length*o.link.index+o.carry.index;
     function push(o){
+      if(boost&&heap.length>=10000)throw Error('Too many competing paths. Select a smaller scan area.');
       const key=keyOf(o),bucket=best.get(key)||[];
       if(bucket.length===2&&o.cost>=bucket[1].cost)return;
       bucket.push(o);bucket.sort((a,b)=>a.cost-b.cost);
@@ -1288,6 +1433,8 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
     // Dijkstra state includes the incoming directed edge. Independent search per seed.
     let steps=0;
     while(heap.length&&steps++<12000){
+      if(boost&&!(steps%256))yield;
+      if(boost&&++work>185000)throw Error('Overlapping paths are too complex. Reduce the scan area or increase root contrast.');
       const u=pop(),l=u.link,node=l.to;
       if(!best.get(keyOf(u)).includes(u)||node.seed!=null||u.depth>300)continue;
       if(node.hasLoop)loopBlocked.add(si);
@@ -1310,7 +1457,17 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
         // Long supported candidates win. Penalized distance is never a length reward.
         const excess=Math.max(0,u.cost/u.len-1);
         const widthVote=shoot?0:.33*Math.log(Math.min(10,path[0].edge.width));
-        const rank=widthVote+Math.log1p(u.len/Math.max(2,s.radius*.5))-.72*excess-(shoot ? .3 : 1.38)*u.turn-.15*gaps-.3*weakFrac;
+        let parallel=0;
+        if(boost&&!shoot&&boost.shoots?.[si]?.points.length>2){
+          const stem=boost.shoots[si].points;
+          const aim=vec(origin,stem[Math.min(stem.length-1,Math.ceil(14*scale))]);
+          const heading=vec(origin,end);
+          parallel=Math.max(0,dot(aim,heading)-.52)*(.62+2.8*weakFrac);
+        }
+        const rank=widthVote+Math.log1p(u.len/Math.max(2,s.radius*.5))-.72*excess-(shoot ? .3 : boost ? .75 : 1.38)*u.turn-.15*gaps-.3*weakFrac-parallel;
+        if(boost&&candidates.length>=128){
+          candidates.sort((a,b)=>b.rank-a.rank);candidates.length=32;
+        }
         candidates.push({rank,path,tip:node.i,occ,weakFrac,gaps,border,cross,overlap,sat,turn:u.turn});
         continue;
       }
@@ -1327,7 +1484,21 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
         if(angular>1.92&&before.edge.length>3&&a.edge.length>3)continue;
         const widthChange=shoot||throughShared||a.edge.gap||before.edge.gap?0:
           Math.min(1,Math.abs(Math.log(a.edge.width/before.edge.width)));
-        const turn=.43*widthChange+Math.max(0,angular)*Math.min(1,before.edge.length/4,a.edge.length/4);
+        // RootNav 2.0 inference/astar/astar.py (BSD-3-Clause) is a reference for
+        // cost-based paths. This is SeedlingScan's own directed-edge Dijkstra.
+        // At real branches compare the exit with a competing aligned continuation,
+        // retaining the entry tangent over short overlap links.
+        let routePenalty=0;
+        if(boost&&branches(node)&&!throughShared&&!a.edge.gap){
+          let bestAngle=angular;
+          for(const alt of node.links){
+            if(alt.edge===l.edge||alt.to.seed!=null||alt.edge.gap||shared(alt.edge)||alt.edge.length<4*scale)continue;
+            bestAngle=Math.min(bestAngle,1+dot(before.back,alt.out));
+          }
+          if(bestAngle<.26)routePenalty=(shoot ? .28 : .85)*Math.max(0,angular-bestAngle-.07);
+        }
+
+        const turn=routePenalty+(boost ? .32 : .43)*widthChange+Math.max(0,angular)*Math.min(1,before.edge.length/4,a.edge.length/4);
         push({prev:u,link:a,carry:throughShared?before:a,len:u.len+a.edge.length,
           cost:u.cost+a.edge.cost+turn*Math.max(8,14*scale),turn:u.turn+turn,depth:u.depth+1});
       }
@@ -1342,7 +1513,12 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
     }
     if(heap.length)for(const c of list)c.limited=true;
     return list;
-  });
+  }
+  const candidateLists=[];
+  for(let i=0;i<seeds.length;i++){
+    if(boost)yield;
+    candidateLists.push(yield* pathsForSeed(seeds[i],i));
+  }
   // Resolve competing paths jointly within each conflict group. Short junction-to-
   // junction links may represent an overlap. Ordinary branches and tips are exclusive.
   const parent=seeds.map((_,i)=>i),owners=new Map(),chosen=[];
@@ -1356,6 +1532,7 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
     let beam=[{score:0,taken:new Set(),paths:[]}],limited=false;
     for(const i of group){
       const next=[];
+      if(boost)yield;
       for(const b of beam){
         next.push({score:b.score-1,taken:b.taken,paths:b.paths.concat(null)});
         for(const c of candidateLists[i]){
@@ -1415,16 +1592,16 @@ function traceNetwork(mask,quality,seeds,w,h,scale=1,shoot=false,glare=null,root
     if(c.sat)notes.push('Possible glare');
     if(c.limited)notes.push('Complex region');
     const score=Math.max(10,Math.round(98-29*c.weakFrac-19*c.tie-9*(c.competes||!!c.overlap)-8*Math.min(2,c.gaps)-15*c.border-15*(c.sat>0)-15*c.limited));
-    return {points:smoothCenter(points),notes,score};
+    return {points:smoothCenter(boost?.lum?refineCenter(points,w,h,mask,boost):points,boost?5:3),notes,score};
   });
 }
 
 // Symmetric binomial low pass on near-uniform skeleton runs with exact fixed tips.
 // Simplification is reserved for specifying editor handles.
-function smoothCenter(points){
+function smoothCenter(points,passes=3){
   if(points.length<5)return points;
   let a=points;
-  for(let pass=0;pass<3;pass++){
+  for(let pass=0;pass<passes;pass++){
     a=a.map((p,i)=>{
       if(!i||i===a.length-1)return p;
       const b=a[i-1],c=a[i+1];
@@ -1458,16 +1635,18 @@ function filterSeedBand(seeds,w,h){
   }
   return best&&best.inliers.length>=Math.max(3,Math.ceil(seeds.length*.65))?best.inliers:seeds;
 }
-function traceRGB({data,w,h,box,settings:state,exclude=null}){
+function* rgbSteps({data,w,h,box,settings:state,exclude=null}){
+  const boost=state.tracer==='boost';
   const n=w*h,rx0=0,ry0=0,rx1=w-1,ry1=h-1;
   const custom=state.tracer==='custom'?customSettings(state.custom):null;
-  const shootSens=custom?.shootSens??state.shootSens,minSat=custom?.minSat??.13,hueMin=custom?.hueMin??46;
+  const shootSens=custom?.shootSens??state.shootSens,minSat=custom?.minSat??(boost ? .095 : .13),hueMin=custom?.hueMin??46;
   const excluded=exclude?maskLabel(data,w,h,exclude):null;
   const scale=Math.max(1,Math.min(3,Math.max(w,h)/900)),light=state.bgMode==='light';
   const lum=new Uint8Array(n),seedMask=new Uint8Array(n),shootMask=new Uint8Array(n);
   const strength=new Uint8Array(n),greens=new Uint8Array(n),glare=new Uint8Array(n),valid=new Uint8Array(n);
   const sens=(state.seedSens-20)/70;
   for(let i=0;i<n;i++){
+    if(boost&&!(i%32768))yield;
     if(data[i*4+3]<245)continue;
     valid[i]=1;
     const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
@@ -1475,7 +1654,7 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
     const {h:angle,s,v}=rgbToHsv(r,g,b);
     const amber=angle>=12&&angle<=50&&s>=.29-.16*sens&&v>.22&&r-b>=32-17*sens&&r-g>=9-7*sens;
     // Yellow-green tissue may be redder than green. Reserve amber seed colors.
-    if(angle>=hueMin&&angle<=165&&s>=minSat&&v>=.19&&g-b>=shootSens&&(g>=r-3||(custom&&!amber))){
+    if(angle>=hueMin&&angle<=165&&s>=minSat&&v>=.19&&g-b>=shootSens&&(g>=r-3||((custom||boost)&&!amber))){
       shootMask[i]=1;
       greens[i]=Math.min(255,95+3*(g-b-shootSens)+Math.max(0,g-r));
     }else if(amber)seedMask[i]=1;
@@ -1488,8 +1667,9 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
     return [k*a,k*b,(b-a*w)];
   }));
   const rootWeakMask=new Uint8Array(n),halo=radii.at(-1);
-  const hi=custom?.rootSens??state.rootSens,lo=custom?hi*custom.weakRatio:Math.max(2,hi*.39);
+  const hi=custom?.rootSens??state.rootSens,lo=custom?hi*custom.weakRatio:boost?Math.max(3.5,hi*.21):Math.max(2,hi*.39);
   for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){
+    if(boost&&x===1&&!(y%12))yield;
     if(!valid[i]||seedMask[i]||shootMask[i])continue;
     const m=lum[i],inside=x>=halo&&x<w-halo&&y>=halo&&y<h-halo;
     let best=0,bright=0;
@@ -1516,17 +1696,27 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
       rootWeakMask[i]=1;
     }
   }
+  if(boost)yield* boostRidges(lum,valid,seedMask,shootMask,glare,rootWeakMask,strength,w,h,scale,hi,light);
+  // Repair isolated one-pixel pinholes before thinning. Require evidence on
+  // all four sides and keep transparent cells, labels and glare untouched.
+  if(boost)for(let y=1;y<h-1;y++)for(let i=y*w+1,end=i+w-2;i<end;i++){
+    if(!rootWeakMask[i]&&valid[i]&&!glare[i]&&!seedMask[i]&&!shootMask[i]&&
+        rootWeakMask[i-1]&&rootWeakMask[i+1]&&rootWeakMask[i-w]&&rootWeakMask[i+w]){
+      rootWeakMask[i]=1;strength[i]=45;
+    }
+  }
   // Preserve long faint components even if their peak never reaches the strong threshold.
   const q=new Int32Array(n),flags=new Uint8Array(n);
-  function clean(mask,quality,minSize,root){
+  function* clean(mask,quality,minSize,root){
     flags.fill(0);
     const offsets=[-1,1,w,-w,w-1,w+1,1-w,-1-w];
     for(let i=0;i<n;i++)if(mask[i]&&!flags[i]){
-      let head=0,tail=1,strong=0;
+      let head=0,tail=1,strong=0,supported=0;
       let minX=w,minY=h,maxX=-1,maxY=-1;
       q[0]=i;flags[i]=1;
       while(head<tail){
-        const k=q[head++],x=k%w,y=Math.floor(k/w);strong+=quality[k]>=163;
+        if(boost&&head&&!(head%32768))yield;
+        const k=q[head++],x=k%w,y=Math.floor(k/w);strong+=quality[k]>=163;if(boost&&root&&quality[k]>=61)supported++;
         minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
         for(const d of offsets){
           const a=k+d;if(!mask[a]||flags[a]||Math.abs(a%w-x)>1)continue;
@@ -1534,11 +1724,13 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
         }
       }
       const span=Math.hypot(maxX-minX,maxY-minY);
-      if(tail<minSize||(!strong&&root&&(span<8*scale||span*span<1.3*tail)))
+      if(tail<minSize||(boost&&root&&!strong&&supported<Math.min(3,tail*.2))||(!strong&&root&&(span<8*scale||span*span<1.3*tail)))
         for(let j=0;j<tail;j++)mask[q[j]]=0;
     }
   }
-  clean(rootWeakMask,strength,Math.ceil(3*scale),true);clean(shootMask,greens,Math.ceil(6*scale),false);
+  yield* clean(rootWeakMask,strength,Math.ceil(3*scale),true);
+  if(boost)yield;
+  yield* clean(shootMask,greens,Math.ceil(6*scale),false);
   // Seed processing is separate from the geometry used for tracing.
   function dilate(src, iterations) {
           let cur = src;
@@ -1573,12 +1765,15 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
         }
 
         // Morphological opening on seed mask removes thin 1-2px yellow leaf edges while preserving plump grains
+        if(boost)yield;
         const seedEroded = erode(seedMask, 1);
         let erodedCount = 0;
         for (let i = 0; i < seedEroded.length; i++) if (seedEroded[i]) erodedCount++;
         const seedDilated = dilate(erodedCount > 25 ? seedEroded : seedMask, 2);
+        if(boost)yield;
         const shootDilated = dilate(shootMask, 2);
         // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
+        if(boost)yield;
         const rootDilated = dilate(rootWeakMask, 1);
         if(excluded)clearMaskedEvidence(excluded,seedDilated,shootDilated,rootDilated);
 
@@ -1629,7 +1824,7 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
 
         // 5. Merge close seed fragments belonging to the same grain
         const mergeDist = Math.max(9, Math.min(w,h)*.014);
-        if(rawSeeds.length>3500)throw Error('Too many seed fragments. Crop the image or lower sensitivity.');
+        if(rawSeeds.length>(boost?650:3500))throw Error('Too many seed fragments. Crop the image or lower sensitivity.');
         const mergedSeeds = [];
         const used = new Uint8Array(rawSeeds.length);
         for (let i = 0; i < rawSeeds.length; i++) {
@@ -1717,24 +1912,25 @@ function traceRGB({data,w,h,box,settings:state,exclude=null}){
         }
 
 
-  if(validSeeds.length>240)throw Error('Too many seed candidates. Limit the scan area or set Max seedlings.');
-  const shoots=traceNetwork(shootMask,greens,validSeeds,w,h,scale,true,null,null,excluded);
-  const roots=traceNetwork(rootWeakMask,strength,validSeeds,w,h,scale,false,glare,custom?.gapRadius,excluded);
+  if(validSeeds.length>(boost?100:240))throw Error('Too many seed candidates. Limit the scan area or set Max seedlings.');
+  const shoots=yield* networkSteps(shootMask,greens,validSeeds,w,h,scale,true,null,null,excluded,boost);
+  const roots=yield* networkSteps(rootWeakMask,strength,validSeeds,w,h,scale,false,glare,boost?Math.ceil(scale*8):custom?.gapRadius,excluded,boost?{lum,sign:light?-1:1,shoots}:null);
   const map=p=>({x:box.x+(p.x+.5)*box.w/w,y:box.y+(p.y+.5)*box.h/h});
   return validSeeds.map((s,i)=>{
     const shoot=shoots[i],root=roots[i],warnings=[];
     if(s.area<refArea*.4||s.area>refArea*2.6)warnings.push('Check seed size');
     if(s.cx<s.radius||s.cy<s.radius||w-s.cx<s.radius||h-s.cy<s.radius)warnings.push('Seed at edge');
     return {seed:map({x:s.cx,y:s.cy}),shoot:shoot.points.map(map),root:root.points.map(map),
-      method:custom?'Custom':'Enhanced',dense:{root:true,shoot:true},notes:{root:root.notes,shoot:shoot.notes,seed:warnings},
+      method:boost?'Boost':custom?'Custom':'Enhanced',dense:{root:true,shoot:true},notes:{root:root.notes,shoot:shoot.notes,seed:warnings},
       confidence:Math.max(0,Math.round((root.score+shoot.score)/2)-warnings.length*10),
       reviewed:false,isManual:false};
   });
 }
 
 function analysisSize(box){
-  const fine=state.tracer==='fine'||(state.tracer==='custom'&&state.custom.detail==='fine'),maxArea=fine?4500000:2100000;
-  const k=Math.min(1,(fine?3200:1920)/Math.max(box.w,box.h),Math.sqrt(maxArea/(box.w*box.h)));
+  const lean=state.tracer==='boost'&&((globalThis.navigator?.deviceMemory??8)<=4||globalThis.matchMedia?.('(pointer: coarse)')?.matches);
+  const fine=state.tracer==='fine'||(state.tracer==='custom'&&state.custom.detail==='fine'),maxArea=fine?4500000:lean?1300000:2100000;
+  const k=Math.min(1,(fine?3200:lean?1536:1920)/Math.max(box.w,box.h),Math.sqrt(maxArea/(box.w*box.h)));
   let w=Math.round(k*box.w),h=Math.round(k*box.h);
   if(w*h>maxArea){if(w>=h)w=Math.floor(maxArea/h);else h=Math.floor(maxArea/w)}
   return {k,w,h};
@@ -2015,7 +2211,7 @@ function acceptScan(results,silent){
     return {...s,id:state.nextId++};
   });
   state.selectedId=null;setMode('select');
-  commitHistory((state.tracer==='custom'?'Custom':'Enhanced')+' scan · '+numberLabel(results.length));
+  commitHistory((results[0].method||'Enhanced')+' scan · '+numberLabel(results.length));
   const flagged=state.seedlings.filter(needsReview).length;
   if(!silent)showToast(numberLabel(results.length)+(flagged?' · '+flagged+' to review':' · Check the traces'));
   return results.length;
@@ -2026,8 +2222,10 @@ function runAutoDetect(silent=false){
   if(state.autoLabel&&!state.isolate)ensureLabel();
   if(state.tracer==='classic')return runClassic(silent);
   const input=scanInput(),photo=current();
-  if(typeof Worker==='undefined')return acceptScan(traceRGB(input),silent);
-  const functions=[rgbToHsv,smoothCenter,traceNetwork,filterSeedBand,traceRGB];
+  const boost=input.settings.tracer==='boost';
+  if(!boost&&typeof Worker==='undefined')return acceptScan(traceRGB(input),silent);
+  const functions=[rgbToHsv,smoothCenter,networkSteps,filterSeedBand,rgbSteps,drainSteps,traceRGB];
+  if(boost)functions.push(boostRidges,refineCenter);
   if(input.settings.tracer==='custom')functions.push(customSettings);
   if(input.exclude)functions.push(maskLabel,clearMaskedEvidence);
   const script=functions.map(f=>f.toString()).join('\n')+
@@ -2056,8 +2254,31 @@ function runAutoDetect(silent=false){
         resolve(acceptScan(items,silent));
       }catch(err){reject(err)}
     }
+    let local=false;
     function fallback(){
-      finish(()=>traceRGB(input.data.byteLength?input:{...input,data:scanInput().data}));
+      if(local||finished)return;
+      local=true;
+      if(worker){worker.terminate();worker=null}
+      if(!boost){finish(()=>traceRGB(input.data.byteLength?input:{...input,data:scanInput().data}));return}
+      // Cooperatively drain the very same generator under file:// or a restrictive CSP.
+      // Check cancellation between slices and commit exactly once.
+      try{
+        const it=rgbSteps(input.data.byteLength?input:{...input,data:scanInput().data});
+        clearTimeout(timer);
+        timer=setTimeout(()=>fail('Boost timed out. Use a smaller scan area.'),90000);
+        function slice(){
+          if(finished)return;
+          try{
+            const start=Date.now();
+            do{
+              const step=it.next();
+              if(step.done){finish(()=>step.value);return}
+            }while(Date.now()-start<9);
+            setTimeout(slice,0);
+          }catch(err){fail(err.message)}
+        }
+        setTimeout(slice,0);
+      }catch(err){fail(err.message)}
     }
     try{
       if(task)task.abort=()=>fail('Scan canceled.','SCAN_CANCELLED');
@@ -2066,6 +2287,7 @@ function runAutoDetect(silent=false){
         cancel.onclick=()=>fail('Scan canceled.','SCAN_CANCELLED');
         $('dialogBody').append(cancel);
       }
+      if(typeof Worker==='undefined'){fallback();return}
       const ready='\npostMessage({ready:true});';
       url=URL.createObjectURL(new Blob([script,ready],{type:'text/javascript'}));
       worker=new Worker(url);
@@ -2085,26 +2307,10 @@ function runAutoDetect(silent=false){
     }catch{fallback()}
   });
 }
-function runClassic(silent = false) {
-        if (!state.img) {
-          if (!silent) showToast('Upload a photo first');
-          return 0;
-        }
-
-        const maxDim = 860;
-        const ratio = Math.min(1, maxDim / Math.max(state.imgW, state.imgH));
-        const w = Math.max(16, Math.round(state.imgW * ratio));
-        const h = Math.max(16, Math.round(state.imgH * ratio));
-
-        const off = document.createElement('canvas');
-        off.width = w;
-        off.height = h;
-        let imgData;
-        try{
-          const octx=off.getContext('2d',{willReadFrequently:true});
-          octx.drawImage(state.img,0,0,w,h);
-          imgData=octx.getImageData(0,0,w,h).data;
-        }finally{off.width=off.height=1}
+function classicFixture({data,w,h,settings}){
+  return classicCore(data,w,h,{...settings,imgW:w,imgH:h,nextId:1},true);
+}
+function classicCore(imgData,w,h,state,silent){
         const sx=w/state.imgW,sy=h/state.imgH;
         const toImage=(x,y)=>({x:(x+.5)/sx,y:(y+.5)/sy});
         const exclude=state.autoLabel&&state.isolate?scanExclusion({x:0,y:0,w:state.imgW,h:state.imgH},w,h):null;
@@ -2384,7 +2590,7 @@ function runClassic(silent = false) {
 
         if (validSeeds.length === 0) {
           if (!silent) showToast('No seedlings found. Check the background and scan area.');
-          return 0;
+          return [];
         }
 
         // Order seedlings cleanly along primary axis
@@ -2554,7 +2760,7 @@ function runClassic(silent = false) {
         const areas = validSeeds.map(s => s.area).sort((a, b) => a - b);
         const medianArea = areas[Math.floor(areas.length / 2)] || 100;
 
-        state.seedlings = validSeeds.map((s, si) => {
+        return validSeeds.map((s, si) => {
           let conf = 58;
           const areaRatio = s.area / medianArea;
           if (areaRatio >= 0.45 && areaRatio <= 2.1) conf += 12;
@@ -2583,6 +2789,30 @@ function runClassic(silent = false) {
           };
         });
 
+}
+function runClassic(silent = false) {
+        if (!state.img) {
+          if (!silent) showToast('Upload a photo first');
+          return 0;
+        }
+
+        const maxDim = 860;
+        const ratio = Math.min(1, maxDim / Math.max(state.imgW, state.imgH));
+        const w = Math.max(16, Math.round(state.imgW * ratio));
+        const h = Math.max(16, Math.round(state.imgH * ratio));
+
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        let imgData;
+        try{
+          const octx=off.getContext('2d',{willReadFrequently:true});
+          octx.drawImage(state.img,0,0,w,h);
+          imgData=octx.getImageData(0,0,w,h).data;
+        }finally{off.width=off.height=1}
+        const detected=classicCore(imgData,w,h,state,silent);
+        if(!detected.length)return 0;
+        state.seedlings=detected;
         state.selectedId = null;
         setMode('select');
         commitHistory(`Auto-detected ${state.seedlings.length} seedlings`);
@@ -3313,7 +3543,7 @@ function filtered(){
 function table(){
   const data=filtered(),n=state.seedlings.length;
   all('th').forEach((th,i)=>th.setAttribute('aria-sort',i===state.sortCol?(state.sortDir>0?'ascending':'descending'):'none'));
-  $('tableBody').innerHTML=data.map(r=>'<tr tabindex="0" aria-label="Select seedling '+r.Seedling_ID+'" data-id="'+state.seedlings[r.Seedling_ID-1].id+'"><td>'+r.Seedling_ID+'</td><td>'+fmt(r.Shoot_Length)+'</td><td>'+fmt(r.Root_Length)+'</td><td>'+fmt(r.Total_Length)+'</td><td>'+'<span class="tag '+r.Review_Status+'" title="'+esc(r.Flags||r.Method)+'">'+r.Review_Status+'</span>'+'</td></tr>').join('');
+  $('tableBody').innerHTML=data.map(r=>'<tr tabindex="0" aria-label="Select seedling '+r.Seedling_ID+'" data-id="'+state.seedlings[r.Seedling_ID-1].id+'"><td>'+r.Seedling_ID+(r.Method==='Boost'?'<small class="boostMark">Boost</small>':'')+'</td><td>'+fmt(r.Shoot_Length)+'</td><td>'+fmt(r.Root_Length)+'</td><td>'+fmt(r.Total_Length)+'</td><td>'+'<span class="tag '+r.Review_Status+'" title="'+esc(r.Flags||r.Method)+'">'+r.Review_Status+'</span>'+'</td></tr>').join('');
   visible('emptyData',!data.length);
   $('emptyData').innerHTML=n?icon('search')+'<b>No matches</b><span>Try a different search.</span>':icon('table')+'<b>No measurements yet</b><span>Use Auto-detect or Add seed<br>to see measurements here.</span>';
   visible('units',n>0);put('units',data.length+' of '+n+' · Lengths in '+unit());
@@ -3597,10 +3827,11 @@ function setCustom(source){
   $('customDetail').onchange=e=>{state.custom.detail=e.target.value==='fine'?'fine':'standard'};
 }
 on('resetCustom',()=>{setCustom(defaults.custom);showToast('Custom detection reset')});
-const defaults={tracer:'enhanced',bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true,custom:customSettings(),autoLabel:false};
+const tracerModes=Object.freeze(['enhanced','fine','classic','custom','boost']);
+const defaults={tracer:tracerModes[0],bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true,custom:customSettings(),autoLabel:false};
 function validatedSettings(options){
   const o={...defaults,...options};
-  return {...o,tracer:['classic','fine','enhanced','custom'].includes(o.tracer)?o.tracer:'enhanced',
+  return {...o,tracer:tracerModes.includes(o.tracer)?o.tracer:defaults.tracer,
     autoLabel:o.autoLabel===true,custom:customSettings(o.custom)};
 }
 function configure(options={}){
@@ -3608,6 +3839,7 @@ function configure(options={}){
   state.tracer=o.tracer;
   setCustom(o.custom);
   visible('customDetection',state.tracer==='custom');
+  visible('boostHint',state.tracer==='boost');
   $('setup').classList.toggle('customMode',state.tracer==='custom');
   state.autoLabel=o.autoLabel;
   $('chkAutoLabel').checked=state.autoLabel;
@@ -4380,7 +4612,96 @@ function previewSwap(s,item){
 
 
 // Repeatable geometry check with known seed positions. No photograph or saved state changes.
-function diagnostics(){
+// Deterministic RGB fixtures, with analytic lengths measured from the seed center.
+// No DOM, queue state, user settings or images are touched by the fixture builder.
+function assayFixture(shape,trial){
+  const w=400,h=208,data=new Uint8ClampedArray(w*h*4),truth=[];
+  const dim=trial>=2,half=[36,57,42,63][trial],cy=54;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4,bg=34+Math.round(19*x/w+9*Math.cos(y/43));
+    data[i]=data[i+1]=data[i+2]=bg;data[i+3]=255;
+  }
+  function paint(x,y,r,color){
+    for(let j=Math.round(y-r);j<=y+r;j++)for(let k=Math.round(x-r);k<=x+r;k++){
+      if((k-x)**2+(j-y)**2>r*r)continue;
+      const i=(j*w+k)*4;
+      if(color)data.set(color,i);
+      else data[i]=data[i+1]=data[i+2]=40+Math.round(19*k/w+9*Math.cos(j/43));
+    }
+  }
+  for(const sign of [-1,1]){
+    const cx=200+sign*(shape===1?84:half),dx=shape===1?half:shape===2?-2*sign*half:0;
+    let x=cx,y=cy;
+    const rad=94;
+    for(let i=0;i<=360;i++){
+      const t=i/360,angle=t*Math.PI/2;
+      x=shape===3?cx+sign*rad*(1-Math.cos(angle)):cx+dx*t;
+      y=shape===3?cy+rad*Math.sin(angle):cy+120*t;
+      if(!(trial===3&&t>.72&&t<.751))paint(x,y,dim?1:1.4,dim&&t>.59?null:[185,184,173]);
+    }
+    let sx,sy;
+    for(let i=0;i<=100;i++){
+      const angle=i*Math.PI/200;
+      sx=shape===3?cx+sign*31*(1-Math.cos(angle)):cx;
+      sy=shape===3?cy-31*Math.sin(angle):cy-39*i/100;
+      paint(sx,sy,1.55,[104,185,51]);
+    }
+    paint(cx,cy,6,[219,146,65]);
+    truth.push({seed:{x:cx+.5,y:cy+.5},root:{x:x+.5,y:y+.5,len:shape===3?rad*Math.PI/2:Math.hypot(120,dx)},
+      shoot:{x:sx+.5,y:sy+.5,len:shape===3?31*Math.PI/2:39}});
+  }
+  return {w,h,data,box:{x:0,y:0,w,h},truth};
+}
+async function compareTracers(progress=()=>{},stop=()=>false){
+  const modes=['enhanced','classic','boost'],cases=['Vertical','Slanted','Crossed','Curved'],out=[];
+  const now=()=>globalThis.performance?.now?.()??Date.now();
+  for(const name of cases)for(const mode of modes)out.push({name,mode,ms:0,extra:0,
+    root:{hits:0,miss:0,err:0},shoot:{hits:0,miss:0,err:0}});
+  let done=0;
+  for(let shape=0;shape<4;shape++)for(let trial=0;trial<4;trial++){
+    const input=assayFixture(shape,trial);
+    for(let j=0;j<3;j++){
+      if(stop())return null;
+      const index=(j+trial+shape)%3,row=out[shape*3+index],tracer=modes[index];
+      input.settings={...defaults,tracer};
+      const start=now(),got=tracer==='classic'?classicFixture(input):traceRGB(input);
+      row.ms+=now()-start;
+      const remaining=got.slice();
+      for(const t of input.truth){
+        remaining.sort((a,b)=>dist(a.seed,t.seed)-dist(b.seed,t.seed));
+        const s=remaining.length&&dist(remaining[0].seed,t.seed)<=12?remaining.shift():null;
+        for(const part of ['root','shoot']){
+          const path=s?.[part],stat=row[part];
+          if(!path||path.length<2)stat.miss++;
+          else if(dist(path.at(-1),t[part])<=5)stat.hits++;
+          stat.err+=Math.abs((path?.length?polylineLengthPx(path):0)-t[part].len);
+        }
+      }
+      row.extra+=remaining.length;
+      progress(++done,48);
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+  }
+  return out;
+}
+function comparisonTable(result){
+  const modes=['enhanced','classic','boost'];
+  const lines=result.concat(modes.map(mode=>{
+    const all=result.filter(r=>r.mode===mode),sum=f=>all.reduce((a,r)=>a+f(r),0);
+    const stats=part=>({hits:sum(r=>r[part].hits),err:sum(r=>r[part].err),miss:sum(r=>r[part].miss)});
+    return {mode,name:'All',root:stats('root'),shoot:stats('shoot'),ms:sum(r=>r.ms)};
+  }));
+  return '<p>Root and shoot tips within 5 px of their own target, then mean absolute length error in px. Time is mean core scan time per image on this device.</p>'+
+    '<table class="testData"><thead><tr><th>Path · mode</th><th>Root</th><th>Shoot</th><th>ms</th></tr></thead><tbody>'+
+    lines.map(r=>{
+      const n=r.name==='All'?32:8;
+      const cell=p=>'<td>'+p.hits+'/'+n+'<br>'+ (p.err/n).toFixed(2)+' px</td>';
+      return '<tr><td>'+r.name+'<br><b>'+r.mode[0].toUpperCase()+r.mode.slice(1)+'</b></td>'+cell(r.root)+cell(r.shoot)+'<td>'+(r.ms*2/n).toFixed(1)+'</td></tr>';
+    }).join('')+'</tbody></table><small>16 synthetic 400 × 208 RGB photos per mode. Half have faint tips. Missing paths score as misses and incur the full true length as error in this test only. These are synthetic checks, not accuracy estimates for assay photos.</small>';
+}
+
+function diagnostics(compare=false,progress,stop){
+  if(compare)return compareTracers(progress,stop);
   const tests=['Vertical','Slanted','Crossed'].map((title,mode)=>{
     let hits=0,sum=0,max=0;
     for(const half of [15,30,45,60]){
@@ -4435,8 +4756,18 @@ function runChecks(){
     '<div class="inspectLine"><b>Quarter circle</b><span>'+measured.toFixed(2)+' px measured · '+truth.toFixed(2)+' px true</span></div>'+
     '<ul>'+checks.map(([name,pass])=>'<li>'+esc(name)+' · '+(pass?'Pass':'Fail')+'</li>').join('')+'</ul>'+
     '<p>Check accuracy on local assay photos against hand traces before using the results.</p>'+
+    '<button id="compareModes" class="wide">Compare Boost, Enhanced and Classic</button><div id="modeResults" aria-live="polite"></div>'+
     '<button id="loadCross" class="primary">Open crossed roots demo</button>');
   on('loadCross',()=>{closeDialog();crossingDemo()});
+  on('compareModes',async()=>{
+    const button=$('compareModes'),target=$('modeResults');
+    button.disabled=true;
+    try{
+      const results=await diagnostics(true,(k,n)=>target.textContent='Comparing '+k+' / '+n,()=>!popup.open||!target.isConnected);
+      if(results)target.innerHTML=comparisonTable(results);
+    }catch(err){target.textContent=err.message}
+    finally{button.disabled=false}
+  });
 }
 
 
@@ -4450,7 +4781,7 @@ on('btnHelp',()=>{
   '<p><b>Batch workflow.</b> Open Photos and select Batch detect to scan unmeasured photos. Re-detect all can replace manual corrections. Batch edit copies a relative scan area, physical reference length or matching-size ruler line. Verify camera height and framing before copying calibration.</p>'+
   '<p>Next photo to review prioritizes flagged paths, then unchecked paths. Batch export creates one CSV or Excel workbook from current edits in queue order. Demos and empty photos are skipped. Check Unit and Scale_px_per_unit before pooling measurements. Pixel rows have a blank scale.</p>'+
   '<p><b>2. Set a scale.</b> Enter a known distance and use Draw ruler to mark both ends on the photo. Lengths stay in pixels until calibrated. Switching units converts the reference length. Fit ticks can refine a line drawn along evenly spaced ruler marks. Confirm the endpoints and distance first.</p>'+
-  '<p><b>3. Find seedlings.</b> Pick the background. Choose Enhanced for bends and crossings, Fine detail for thin roots in large photos, or Classic for the legacy tracer. Set scan area can exclude rulers or clutter. Run Auto-detect or add each seed manually.</p>'+
+  '<p><b>3. Find seedlings.</b> Pick the background. Choose Enhanced for bends and crossings, Fine detail for thin roots in large photos, Boost for faint or tangled roots (slower, fully offline), Custom for manual thresholds, or Classic for the legacy tracer. Set scan area can exclude rulers or clutter. Run Auto-detect or add each seed manually.</p>'+
   '<p><b>Custom detection.</b> Lower root contrast or the faint-root ratio to include fainter lines. The gap limit uses scan pixels and 0 disables root bridging. Lower shoot greenness and saturation for pale tissue, or reduce hue for yellow-green shoots. Check for extra traces after rescanning.</p>'+
   '<p><b>Isolate labels.</b> Switch on Auto-detect isolate label to find one bright strip per photo. The scanner also looks for a lid around the tape and a light ruler at the image edge. Review the purple exclusions and turn off incorrect masks. Draw a replacement with Mark label. Existing paths stay in place until you rescan.</p>'+
   '<p>Online, text reading downloads Tesseract.js and language files. Verify every name, especially handwriting. Tap the crop beside the sample name to confirm or correct it offline. Editing a sample name separately keeps the saved isolate. Batch export flags unread labels and keeps the current sample names.</p>'+
@@ -4664,5 +4995,109 @@ setDarkMode(theme===null?matchMedia('(prefers-color-scheme: dark)').matches:them
 configure();resizeCanvas();setMode('select');updateUI();
 })();
 </script>
+<!--
+Boost algorithm references and acknowledgments
+
+scikit-image v0.25.2, filters/ridges.py and morphology/_skeletonize.py
+
+Copyright 2009-2022 the scikit-image team
+Copyright 2003-2009 Massachusetts Institute of Technology, 2009-2011 Broad Institute,
+2003 Lee Kamentsky, 2003-2005 Peter J. Verveer
+
+License: BSD-3-Clause
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. Neither the name of the University nor the names of its contributors
+   may be used to endorse or promote products derived from this software
+   without specific prior written permission.
+.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE HOLDERS OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+Skan, src/skan/csr.py
+
+BSD 3-Clause License
+
+Copyright (c) 2016, Juan Nunez-Iglesias
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+RootNav 2.0, inference/astar/astar.py
+
+BSD 3-Clause License
+
+Copyright (c) 2019, robail-yasrab
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+PlantCV, plantcv/plantcv/morphology/prune.py, MPL-2.0. Behavioral reference only.
+-->
 </body>
 </html>
