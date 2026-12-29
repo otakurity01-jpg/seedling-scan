@@ -602,7 +602,7 @@ progress { width: 100% }
   .logo { margin-right: 6px; width: 28px; height: 28px; border-radius: 8px }
   .logo .ico { width: 20px; height: 20px }
   nav { margin-left: 3px }
-  header .sep,#photos span,#export span,#export .down,header #btnHelp,#keys { display: none }
+  header .sep,#photos span,#export span,#export .down,header #btnHelp { display: none }
   #mobileHelp { display: flex }
   header button.icon,header #btnLoadProject,header #btnSaveProject,header #export { width: 34px; min-height: 36px; padding: 0 }
   #photos { gap: 4px }
@@ -639,6 +639,31 @@ progress { width: 100% }
   .batchTools { grid-template-columns: minmax(0,1fr) }
 }
 
+/* The setup panel and canvas share actions on wide screens. */
+@media (min-width: 981px) {
+  #editor:not(.full).shows-modeCalibrate #toolbarCalibrate:not(:focus-visible),
+  #editor:not(.full).shows-btnAutoDetect #toolbarAutoDetect:not(:focus-visible),
+  #editor:not(.full).shows-modeCalibrate.shows-btnAutoDetect .setupSep,
+  #editor:not(.full).shows-markLabel #markFromBar:not(:focus-visible) { display: none }
+}
+#methods { font-size: var(--small) }
+#methods h3 { margin: 0; font-size: 1rem; color: var(--ink) }
+#methods :is(section,details) { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px }
+#methods :is(section,details)>:not(:first-child) { display: block; margin-top: 8px }
+#methods a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; line-height: 1.6 }
+#methods a:hover { text-decoration-thickness: 2px }
+#licenseText { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--note)/1.55 ui-monospace,monospace }
+#short summary { padding: 8px 12px; border: 1px solid var(--line); min-height: 44px }
+#short p { margin-block: 12px; font-size: var(--small) }
+#shortcuts kbd { white-space: normal; max-width: 9em; font-weight: 700; overflow-wrap: anywhere }
+@media (max-width: 460px) {
+  #privacy { position: relative }
+  #privacy .ico { display: block }
+  #privacy .privacyText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+}
+@media (max-width: 319px) {
+  #openReferences .ico { display: none }
+}
 </style>
 </head>
 <body>
@@ -683,6 +708,7 @@ progress { width: 100% }
 <symbol id="i-copy" viewBox="0 0 24 24"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 1"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 1 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM12 14v3"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
 <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 15 12-12 5 5L9 20l-6 1 1-6ZM14 5l5 5"/></symbol>
 <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h10l5 5v13H5ZM14 3v6h6M9 13h7m-7 4h5"/></symbol>
@@ -698,7 +724,7 @@ progress { width: 100% }
   <h1><span class="logo"><svg aria-hidden="true" class="ico sprout"><use href="#i-sprout"/></svg></span>Seedling<span>Scan</span></h1>
   <nav aria-label="Workspace"><button id="workspace" class="navbtn current"><svg aria-hidden="true" class="ico grid"><use href="#i-grid"/></svg> Workspace</button><button id="photos" aria-label="Photos" aria-haspopup="dialog" class="navbtn" title="Manage photos and run batch detection"><svg aria-hidden="true" class="ico photos"><use href="#i-photos"/></svg> <span>Photos</span> <b id="queueCountBadge">0</b></button></nav>
   <div class="spacer"></div>
-  <button class="icon" id="btnHelp" aria-label="Quick guide" title="Quick guide (?)"><svg aria-hidden="true" class="ico help"><use href="#i-help"/></svg></button>
+  <button class="icon" id="btnHelp" aria-label="Quick guide" title="Quick guide and shortcuts (?)"><svg aria-hidden="true" class="ico help"><use href="#i-help"/></svg></button>
   <button class="icon" id="btnDarkMode" aria-label="Toggle dark mode" title="Toggle dark mode (T)"><svg aria-hidden="true" class="ico moon"><use href="#i-moon"/></svg><svg aria-hidden="true" class="ico sun"><use href="#i-sun"/></svg></button>
   <i class="sep"></i>
   <button id="btnLoadProject" aria-describedby="appErrorText" class="plain" title="Open a saved project" aria-label="Open project"><svg aria-hidden="true" class="ico folder"><use href="#i-folder"/></svg><span>Open project</span></button>
@@ -784,7 +810,7 @@ progress { width: 100% }
       <button id="modeSelect" class="plain active" title="Select and edit points (V)" aria-label="Select"><svg aria-hidden="true" class="ico select"><use href="#i-select"/></svg><span>Select</span></button>
       <button id="modeAddSeedling" class="plain" title="Add seedling (A)" aria-label="Add seed"><svg aria-hidden="true" class="ico add"><use href="#i-add"/></svg><span>Add seed</span></button>
       <button id="modePan" class="plain" title="Pan (H)" aria-label="Pan"><svg aria-hidden="true" class="ico pan"><use href="#i-pan"/></svg><span>Pan</span></button>
-      <i class="sep"></i>
+      <i class="sep setupSep"></i>
       <button id="toolbarCalibrate" aria-describedby="appErrorText" class="plain" title="Mark two ruler points on the photo (C)" aria-label="Calibrate"><svg aria-hidden="true" class="ico ruler"><use href="#i-ruler"/></svg><span>Calibrate</span></button>
       <button id="toolbarAutoDetect" aria-describedby="appErrorText" class="plain" title="Auto-detect seedlings (D)" aria-label="Auto-detect"><svg aria-hidden="true" class="ico scan"><use href="#i-scan"/></svg><span>Auto-detect</span></button>
       <i class="spacer"></i>
@@ -874,7 +900,41 @@ progress { width: 100% }
     </section>
   </aside>
 </main>
-<footer><span id="privacy"><svg aria-hidden="true" class="ico lock"><use href="#i-lock"/></svg>Photos stay on this device</span><span id="status" aria-live="polite"></span><span class="spacer"></span><button id="keys" class="plain"><svg aria-hidden="true" class="ico keyboard"><use href="#i-keyboard"/></svg>Keyboard shortcuts</button><button id="mobileHelp" class="plain"><svg aria-hidden="true" class="ico help"><use href="#i-help"/></svg>Quick guide</button></footer>
+<footer><span id="privacy" title="Photos stay on this device"><svg aria-hidden="true" class="ico lock"><use href="#i-lock"/></svg><span class="privacyText">Photos stay on this device</span></span><span id="status" aria-live="polite"></span><span class="spacer"></span><button id="openReferences" type="button" class="plain" aria-haspopup="dialog" title="Methods, references and licenses"><svg aria-hidden="true" class="ico book"><use href="#i-book"/></svg>References</button><button id="mobileHelp" class="plain"><svg aria-hidden="true" class="ico help"><use href="#i-help"/></svg>Quick guide</button></footer>
+<template id="referencesContent">
+  <div id="methods">
+    <p>SeedlingScan traces paths locally in JavaScript. These sources describe the methods behind the tools. Open a link to read the original paper or documentation online.</p>
+    <section>
+      <h3>Faint roots</h3>
+      <p>Boost compares each line with its surroundings and tests for narrow ridges at two scales. It adapts the response described by Frangi et al. (1998).</p>
+      <a target="_blank" rel="noopener noreferrer" href="https://scikit-image.org/docs/0.25.x/api/skimage.filters.html#skimage.filters.frangi">Multiscale vessel enhancement filtering · scikit-image</a>
+    </section>
+    <section>
+      <h3>Centerlines and short branches</h3>
+      <p>Boost thins masks with <a target="_blank" rel="noopener noreferrer" href="https://scikit-image.org/docs/0.25.x/api/skimage.morphology.html#skimage.morphology.thin">Guo &amp; Hall (1989)</a>. Other modes use <a target="_blank" rel="noopener noreferrer" href="https://scikit-image.org/docs/0.25.x/api/skimage.morphology.html#skimage.morphology.skeletonize">Zhang &amp; Suen (1984)</a> for thinning. In Classic this step is optional.</p>
+      <p>The <a target="_blank" rel="noopener noreferrer" href="https://skeleton-analysis.org/stable/getting_started/getting_started.html">Skan skeleton graph</a> and <a target="_blank" rel="noopener noreferrer" href="https://docs.plantcv.org/en/stable/prune/">PlantCV pruning</a> informed how Boost identifies junctions and removes short end branches. Check fine tips after pruning.</p>
+    </section>
+    <section>
+      <h3>Crossing roots</h3>
+      <p>The graph tracer uses <a target="_blank" rel="noopener noreferrer" href="https://ir.cwi.nl/pub/9256">Dijkstra’s shortest-path algorithm (1959)</a>. It scores turns, changes in width and gaps. <a target="_blank" rel="noopener noreferrer" href="https://github.com/robail-yasrab/RootNav-2.0">RootNav 2.0</a> informed the path search. Its trained model is not included.</p>
+      <p>SeedlingScan uses its own rules to assign shared paths and extend tips. Check which root belongs to each seed at a crossing.</p>
+    </section>
+    <section>
+      <h3>Lengths and ruler ticks</h3>
+      <p>Lengths sum the segments along each trace. Automatic calibration fits a 10 mm interval. The optional perspective adjustment uses tick spacing along the ruler axis only. It cannot correct tilt across the whole photo.</p>
+      <p>For background on camera geometry, see <a target="_blank" rel="noopener noreferrer" href="https://www.microsoft.com/en-us/research/publication/single-view-metrology-4/">Criminisi, Reid &amp; Zisserman (1999), Single view metrology</a>. The tick fit is specific to SeedlingScan.</p>
+    </section>
+    <section>
+      <h3>Label reading and type</h3>
+      <p>Optional text recognition uses <a target="_blank" rel="noopener noreferrer" href="https://github.com/naptha/tesseract.js">Tesseract.js 6.0.1</a> (Apache 2.0). It downloads recognition files when online and processes the crop on this device. Check handwritten names against the photo.</p>
+      <p>The interface includes <a target="_blank" rel="noopener noreferrer" href="https://github.com/googlefonts/dm-fonts">DM Sans</a> (SIL Open Font License 1.1).</p>
+    </section>
+    <details>
+      <summary>Licenses and credits<svg aria-hidden="true" class="ico down"><use href="#i-down"/></svg></summary>
+      <pre id="licenseText"></pre>
+    </details>
+  </div>
+</template>
 <dialog id="popup" aria-labelledby="title">
   <div class="dlgTitle"><h2 id="title"></h2><button id="close" class="icon" aria-label="Close"><svg aria-hidden="true" class="ico close"><use href="#i-close"/></svg></button></div>
   <div id="dialogBody"></div>
@@ -1460,7 +1520,7 @@ on('btnRotate',()=>{
 });
 function history(){
   put('historyCount',state.historyLog.length||'');
-  $('historyList').innerHTML=state.historyLog.map((e,i)=>'<div class="history"><div class="row"><b>'+esc(e.label)+'</b><button data-restore="'+i+'">Restore</button></div><small>'+esc(e.info)+'</small></div>').join('')||'<div class="empty">'+icon('history')+'<b>No edits yet</b><span>Changes to this photo will appear here.</span></div>';
+  $('historyList').innerHTML=state.historyLog.map((e,i)=>'<div class="history"><div class="row"><b>'+esc(e.label)+'</b><button data-restore="'+i+'" aria-label="Restore edit '+(i+1)+', '+esc(e.label)+'">Restore</button></div><small>'+esc(e.info)+'</small></div>').join('')||'<div class="empty">'+icon('history')+'<b>No edits yet</b><span>Changes to this photo will appear here.</span></div>';
   all('[data-restore]').forEach(b=>b.onclick=()=>{
     try{applySnapshot(state.historyLog[+b.dataset.restore].snap);commitHistory('Restored earlier measurements');showToast('Measurements restored')}
     catch{showToast('Unable to restore this orientation.')}
@@ -2475,6 +2535,55 @@ function filterSeedBand(seeds,w,h){
   }
   return best&&best.inliers.length>=Math.max(3,Math.ceil(seeds.length*.65))?best.inliers:seeds;
 }
+// Both tracers use a four-neighbor cross. Keep the boundary rules identical for cropped scans.
+function* prepareMasks(seedMask,shootMask,rootWeakMask,w,h,rx0,ry0,rx1,ry1,excluded,boost=false){
+  function dilate(src, iterations) {
+    let cur = src;
+    for (let it = 0; it < iterations; it++) {
+      const next = new Uint8Array(cur);
+      for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
+        const rOff = y * w;
+        for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
+          const idx = rOff + x;
+          if (!cur[idx] && (cur[idx - 1] || cur[idx + 1] || cur[idx - w] || cur[idx + w])) next[idx] = 1;
+        }
+      }
+      cur = next;
+    }
+    return cur;
+  }
+
+  function erode(src, iterations) {
+    let cur = src;
+    for (let it = 0; it < iterations; it++) {
+      const next = new Uint8Array(cur.length);
+      for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
+        const rOff = y * w;
+        for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
+          const idx = rOff + x;
+          if (cur[idx] && cur[idx - 1] && cur[idx + 1] && cur[idx - w] && cur[idx + w]) next[idx] = 1;
+        }
+      }
+      cur = next;
+    }
+    return cur;
+  }
+
+  // Morphological opening on seed mask removes thin 1-2px yellow leaf edges while preserving plump grains
+  if(boost)yield;
+  const seedEroded = erode(seedMask, 1);
+  let erodedCount = 0;
+  for (let i = 0; i < seedEroded.length; i++) if (seedEroded[i]) erodedCount++;
+  const seedDilated = dilate(erodedCount > 25 ? seedEroded : seedMask, 2);
+  if(boost)yield;
+  const shootDilated = dilate(shootMask, 2);
+  // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
+  if(boost)yield;
+  const rootDilated = dilate(rootWeakMask, 1);
+  if(excluded)clearMaskedEvidence(excluded,seedDilated,shootDilated,rootDilated);
+  return {seedDilated,shootDilated,rootDilated};
+}
+
 function* rgbSteps({data,w,h,box,settings:state,exclude=null}){
   const boost=state.tracer==='boost';
   const n=w*h,rx0=0,ry0=0,rx1=w-1,ry1=h-1;
@@ -2576,50 +2685,7 @@ function* rgbSteps({data,w,h,box,settings:state,exclude=null}){
   if(boost)yield;
   yield* clean(shootMask,greens,Math.ceil(6*scale),false);
   // Seed processing is separate from the geometry used for tracing.
-  function dilate(src, iterations) {
-          let cur = src;
-          for (let it = 0; it < iterations; it++) {
-            const next = new Uint8Array(cur);
-            for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
-              const rOff = y * w;
-              for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
-                const idx = rOff + x;
-                if (!cur[idx] && (cur[idx - 1] || cur[idx + 1] || cur[idx - w] || cur[idx + w])) next[idx] = 1;
-              }
-            }
-            cur = next;
-          }
-          return cur;
-        }
-
-        function erode(src, iterations) {
-          let cur = src;
-          for (let it = 0; it < iterations; it++) {
-            const next = new Uint8Array(cur.length);
-            for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
-              const rOff = y * w;
-              for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
-                const idx = rOff + x;
-                if (cur[idx] && cur[idx - 1] && cur[idx + 1] && cur[idx - w] && cur[idx + w]) next[idx] = 1;
-              }
-            }
-            cur = next;
-          }
-          return cur;
-        }
-
-        // Morphological opening on seed mask removes thin 1-2px yellow leaf edges while preserving plump grains
-        if(boost)yield;
-        const seedEroded = erode(seedMask, 1);
-        let erodedCount = 0;
-        for (let i = 0; i < seedEroded.length; i++) if (seedEroded[i]) erodedCount++;
-        const seedDilated = dilate(erodedCount > 25 ? seedEroded : seedMask, 2);
-        if(boost)yield;
-        const shootDilated = dilate(shootMask, 2);
-        // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
-        if(boost)yield;
-        const rootDilated = dilate(rootWeakMask, 1);
-        if(excluded)clearMaskedEvidence(excluded,seedDilated,shootDilated,rootDilated);
+  const {seedDilated,shootDilated,rootDilated}=yield* prepareMasks(seedMask,shootMask,rootWeakMask,w,h,rx0,ry0,rx1,ry1,excluded,boost);
 
         // 4. Connected components on seeds with shape & solidity checks
         const visited = new Uint8Array(n);
@@ -3446,7 +3512,7 @@ function runAutoDetect(silent=false){
   const input=scanInput(),photo=current();
   const boost=input.settings.tracer==='boost';
   if(!boost&&typeof Worker==='undefined')return acceptScan(traceRGB(input),silent);
-  const functions=[rgbToHsv,smoothCenter,networkSteps,filterSeedBand,rgbSteps,drainSteps,traceRGB];
+  const functions=[rgbToHsv,smoothCenter,networkSteps,filterSeedBand,prepareMasks,rgbSteps,drainSteps,traceRGB];
   if(boost)functions.push(boostRidges,refineCenter,polishTraces);
   if(input.settings.tracer==='custom')functions.push(customSettings);
   if(input.exclude)functions.push(maskLabel,clearMaskedEvidence);
@@ -3644,47 +3710,7 @@ function classicCore(imgData,w,h,state,silent){
           }
         }
 
-        function dilate(src, iterations) {
-          let cur = src;
-          for (let it = 0; it < iterations; it++) {
-            const next = new Uint8Array(cur);
-            for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
-              const rOff = y * w;
-              for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
-                const idx = rOff + x;
-                if (!cur[idx] && (cur[idx - 1] || cur[idx + 1] || cur[idx - w] || cur[idx + w])) next[idx] = 1;
-              }
-            }
-            cur = next;
-          }
-          return cur;
-        }
-
-        function erode(src, iterations) {
-          let cur = src;
-          for (let it = 0; it < iterations; it++) {
-            const next = new Uint8Array(cur.length);
-            for (let y = Math.max(1, ry0); y < Math.min(h - 1, ry1); y++) {
-              const rOff = y * w;
-              for (let x = Math.max(1, rx0); x < Math.min(w - 1, rx1); x++) {
-                const idx = rOff + x;
-                if (cur[idx] && cur[idx - 1] && cur[idx + 1] && cur[idx - w] && cur[idx + w]) next[idx] = 1;
-              }
-            }
-            cur = next;
-          }
-          return cur;
-        }
-
-        // Morphological opening on seed mask removes thin 1-2px yellow leaf edges while preserving plump grains
-        const seedEroded = erode(seedMask, 1);
-        let erodedCount = 0;
-        for (let i = 0; i < seedEroded.length; i++) if (seedEroded[i]) erodedCount++;
-        const seedDilated = dilate(erodedCount > 25 ? seedEroded : seedMask, 2);
-        const shootDilated = dilate(shootMask, 2);
-        // 1px dilation bridges tiny 1-2px root breaks without jumping across plastic glare
-        const rootDilated = dilate(rootWeakMask, 1);
-        if(excluded)clearMaskedEvidence(excluded,seedDilated,shootDilated,rootDilated);
+        const {seedDilated,shootDilated,rootDilated}=drainSteps(prepareMasks(seedMask,shootMask,rootWeakMask,w,h,rx0,ry0,rx1,ry1,excluded));
 
         // Optional Zhang-Suen morphological skeletonization for medial-axis tracing
         const shootSkel = state.useSkeleton ? zhangSuenThin(shootDilated, w, h, rx0, ry0, rx1, ry1, 10) : null;
@@ -6105,13 +6131,51 @@ function runChecks(){
 }
 
 
-function shortcuts(){
-  const map=[['V','Select and edit'],['A','Add a seedling'],['C','Draw a ruler'],['R','Set scan area'],['D','Auto-detect'],['H','Pan'],['+ / − / 0','Zoom in, out or fit photo'],['[ / ]','Previous or next photo'],['F','Expand or restore canvas'],['T','Switch theme'],['Ctrl / ⌘ S','Save project'],['Ctrl / ⌘ Z','Undo'],['Ctrl / ⌘ Shift Z','Redo'],['Delete','Remove selected point or seedling'],['Esc','Cancel drawing or exit full view']];
-  dialog('Keyboard shortcuts','<div id="shortcuts">'+map.map(([k,label])=>'<kbd>'+k+'</kbd><span>'+label+'</span>').join('')+'</div>');
+// Show the license notices already carried in this file, without keeping a second copy.
+on('openReferences',()=>{
+  dialog('Methods & references',$('referencesContent').innerHTML);
+  const tracing=Array.from(document.body.childNodes).find(n=>n.nodeType===8&&n.nodeValue.includes('Boost algorithm references'));
+  const font=document.querySelector('style').textContent.match(/\/\* (Copyright 2014 The DM Sans[^]*?)\*\//);
+  $('licenseText').textContent=[tracing?.nodeValue.trim(),font?.[1].trim()].filter(Boolean).join('\n\n');
+});
+
+// Show canvas actions when the setup action is out of reach. The editor is a separate
+// tab at narrow widths and covers setup in full screen, so CSS always keeps those actions.
+if(typeof IntersectionObserver==='function'){
+  const setupVisibility=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      $('editor').classList.toggle('shows-'+entry.target.id,
+        entry.isIntersecting&&entry.intersectionRatio>=.99&&entry.boundingClientRect.height>0);
+    }
+  },{root:$('setup'),threshold:[0,.99]});
+  for(const id of ['modeCalibrate','btnAutoDetect','markLabel'])setupVisibility.observe($(id));
 }
-on('keys',shortcuts);on('mobileHelp',()=>$('btnHelp').click());
+
+// The guide and the document handler share one list of button shortcuts.
+const shortcutButtons=[
+  ['V','modeSelect','Select and edit'],['A','modeAddSeedling','Add a seedling'],
+  ['C','modeCalibrate','Draw a ruler'],['R','modeRoi','Set scan area'],
+  ['D','btnAutoDetect','Auto-detect'],['H','modePan','Pan'],
+  ['+ / =','btnFloatZoomIn','Zoom in'],['-','btnFloatZoomOut','Zoom out'],
+  ['0','btnFloatFit','Fit photo'],['[','btnPrevImg','Previous photo'],[']','btnNextImg','Next photo'],
+  ['F','btnFullscreen','Expand or restore canvas'],['T','btnDarkMode','Switch theme'],
+  ['?','btnHelp','Quick guide']
+];
+const keyButtons=new Map(shortcutButtons.flatMap(([keys,id])=>keys.toLowerCase().split(' / ').map(k=>[k,id])));
+function shortcuts(){
+  const map=shortcutButtons.map(([key,,label])=>[key,label]).concat([
+    ['Ctrl S','Save project'],['Ctrl Z','Undo'],['Ctrl Y / Ctrl Shift Z','Redo'],
+    ['Enter','Advance a manual trace or select a focused row'],
+    ['Space','Select a focused row'],['Delete / Backspace','Remove the selected point or seedling'],
+    ['Esc','Cancel drawing, leave full screen or clear selection']
+  ]);
+  return '<details id="short"><summary>'+icon('keyboard')+'Keyboard shortcuts'+icon('down')+'</summary>'+
+    '<p>On Mac, use ⌘ in place of Ctrl.</p><div id="shortcuts">'+map.map(([k,label])=>
+      '<kbd>'+k+'</kbd><span>'+label+'</span>').join('')+'</div></details>';
+}
+on('mobileHelp',()=>$('btnHelp').click());
 on('btnHelp',()=>{
-  dialog('Using SeedlingScan','<p><b>1. Choose photos.</b> Add one or more JPG, PNG or WebP files. Open Photos to switch samples, remove a photo or run a batch.</p>'+
+  dialog('Quick guide',shortcuts()+'<p><b>1. Choose photos.</b> Add one or more JPG, PNG or WebP files. Open Photos to switch samples, remove a photo or run a batch.</p>'+
   '<p><b>Batch workflow.</b> Open Photos and select Batch detect to scan unmeasured photos. Re-detect all can replace manual corrections. Batch edit copies a relative scan area, physical reference length or matching-size ruler line. Verify camera height and framing before copying calibration.</p>'+
   '<p>Next photo to review prioritizes flagged paths, then unchecked paths. Batch export creates one CSV or Excel workbook from current edits in queue order. Demos and empty photos are skipped. Check Unit and Scale_px_per_unit before pooling measurements. Pixel rows have a blank scale.</p>'+
   '<p><b>2. Set a scale.</b> Use Auto-detect ruler with a metric edge ruler. Check that the marks span 10 mm. When tick spacing varies consistently, Perspective correction adjusts distances along the ruler only. For manual calibration, enter the reference length and select Draw ruler. Fit to ruler ticks can refine the line. Switching units converts the reference. Uncalibrated lengths stay in pixels.</p>'+
@@ -6122,11 +6186,11 @@ on('btnHelp',()=>{
   '<p><b>4. Review every path.</b> Drag a point to move it. Double-click a line to bend it or use + Point. Tap a seed or table row to redraw its shoot or root. Scroll or pinch to zoom. Tap Review or Check to inspect a measurement. Each trace follows one candidate root per seed. Check which strand belongs to the seed, especially after a gap. Where two drawn roots meet, you can preview and swap their tips.</p>'+
   '<p><b>5. Check the figures.</b> Total length adds the two paths. Unresolved lengths and incomplete totals are blank. Use Check to mark a verified absence as zero. Means use available measurements, including flagged traces. Review flags are heuristics, so inspect unflagged paths too.</p>'+
   '<p><b>6. Save your work.</b> Save project includes all queued photos and committed measurements. History lasts for this session. If local storage is available, reopening the same photo can restore edits. Project files open alongside existing photos.</p>'+
-  '<button class="wide" id="checks">Run tracing self-check</button><button class="wide" id="short">'+icon('keyboard')+'Keyboard shortcuts</button>');
-  on('short',shortcuts);on('checks',runChecks);
+  '<button class="wide" id="checks">Run tracing self-check</button>');
+  on('checks',runChecks);
 });
 document.addEventListener('keydown',e=>{
-  if(busy||popup.open||e.altKey)return;
+  if(e.defaultPrevented||e.isComposing||e.target.isContentEditable||busy||popup.open||e.altKey)return;
   const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
   if(mod&&k==='s'&&current()){
     e.preventDefault();
@@ -6157,11 +6221,13 @@ document.addEventListener('keydown',e=>{
     else selectId(null);
     return;
   }
-  if(k==='enter'&&$('advance')&&e.target.tagName!=='BUTTON'){advance();return}
+  if(k==='enter'&&$('advance')&&!e.target.closest?.('button,summary,a,[role="button"]')){
+    e.preventDefault();if(!e.repeat)advance();return;
+  }
   if((k==='delete'||k==='backspace')&&state.mode==='select'&&selected()&&!e.repeat){
     e.preventDefault();if(state.selectedVertex)deletePoint();else removeSeed();return;
   }
-  const id=({v:'modeSelect',a:'modeAddSeedling',h:'modePan',d:'btnAutoDetect',r:'modeRoi',c:'modeCalibrate',t:'btnDarkMode','[':'btnPrevImg',']':'btnNextImg','+':'btnFloatZoomIn','=':'btnFloatZoomIn','-':'btnFloatZoomOut','0':'btnFloatFit','?':'btnHelp',f:'btnFullscreen'})[k];
+  const id=keyButtons.get(k);
   if(id&&!e.repeat){e.preventDefault();$(id).click()}
 });
 
