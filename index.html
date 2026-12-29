@@ -122,9 +122,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --danger: #a33133; --alert: #fff1ef; --review: #80430c; --review-bg: #fff1d9;
   --switch: #687e73; --white: #ffffff; --tray: #25372f;
   --toast: #183d2f; --scrim: rgb(12 33 26 / 38%);
-  --card-shadow: 0 1px 3px rgb(23 73 51 / 5%);
+  --card-shadow: none;
   --edge: max(20px, (100% - 1980px) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
-  --gap: 16px; --pad: 18px; --height: 40px; --bar: 68px; --foot: 44px; --mobile-bar: 0px;
+  --gap: 16px; --pad: 16px; --height: 40px; --bar: 68px; --foot: 44px; --mobile-bar: 0px;
   --ruler: #fb7185;
   --outline: #12281f;
   --exclusion: #8ee4b6;
@@ -177,7 +177,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --root-bg: rgba(12,74,110,0.88);
   --review-tag: rgba(15,23,42,0.85);
   --demo-noise: 194 230 201;
-  --radius: 12px; --small: .875rem; --note: .8125rem;
+  --radius: 10px; --small: .875rem; --note: .8125rem;
 }
 :root.dark {
   color-scheme: dark;
@@ -201,7 +201,7 @@ h1,h2,p { margin: 0 }
 h1,h2,b,strong,th { font-weight: 700; color: var(--ink) }
 h1 { font-size: 1.375rem; letter-spacing: -.045em; white-space: nowrap }
 h1>span:last-child { color: var(--green) }
-h2 { font-size: 1.0625rem; letter-spacing: -.022em; line-height: 1.35 }
+h2 { font-size: 1rem; letter-spacing: -.022em; line-height: 1.35 }
 small { font-size: var(--note); line-height: 1.45; color: var(--mute) }
 label,.label { font-size: var(--small); font-weight: 500 }
 button,input,select,textarea { font: inherit; color: inherit; min-width: 0; max-width: 100% }
@@ -220,8 +220,8 @@ h1 { gap: 0 }
 button,summary,nav a,.tabs,.toolbar,.viewbar { white-space: nowrap }
 button {
   flex: none; min-height: var(--height); justify-content: center;
-  padding: 0 13px; border: 1px solid var(--border); border-radius: 8px;
-  color: var(--fg); background: var(--paper); font-size: var(--small); font-weight: 700;
+  padding: 0 12px; border: 1px solid var(--border); border-radius: 8px;
+  color: var(--fg); background: var(--paper); font-size: var(--small); font-weight: 600;
 }
 button.plain,button.icon,.segment button,.navbtn,#mobileTabs button,th button { border: 0; background: transparent }
 button.icon { width: 36px; min-height: 36px; padding: 0 }
@@ -229,7 +229,7 @@ button.icon.edge { border: 1px solid var(--border); min-height: var(--height); w
 button.wide { width: 100%; flex: 1 1 auto; position: relative }
 button.primary {
   color: var(--white); background: var(--accent); border-color: var(--accent);
-  box-shadow: 0 2px 5px color-mix(in srgb,var(--accent) 17%,transparent);
+
 }
 .dark button.primary { border-color: var(--green) }
 button:hover:not(:disabled),summary:hover { background: var(--soft); color: var(--ink) }
@@ -240,10 +240,10 @@ button.active,.segment button[aria-pressed=true],#mobileTabs .active,#toolbarAut
 button.danger,#btnClearAll:hover:not(:disabled) { color: var(--danger) }
 button:disabled,button.primary:disabled { color: var(--mute); background: var(--soft); border-color: var(--border); box-shadow: none; cursor: default }
 button.icon:disabled,button.plain:disabled { background: transparent; color: var(--mute) }
-svg.ico { flex: none; width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; fill: none }
+svg.ico { flex: none; width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none }
 .ico.down,.ico.left,.ico.right { width: 16px; height: 16px }
 .ico.more { stroke-width: 3.6 }
-h2 .ico { color: var(--green); width: 20px; height: 20px }
+h2 .ico { color: var(--mute); width: 20px; height: 20px }
 .spacer { flex: 1 1 0%; min-width: 0 }
 .sep { width: 1px; background: var(--line); height: 21px; margin: 0 4px; flex: none }
 .hidden,[hidden],:root:not(.dark) .ico.sun,.dark .ico.moon { display: none !important }
@@ -269,7 +269,7 @@ input[type=checkbox] {
 }
 input[type=checkbox]::before {
   content: ''; display: block; width: 16px; height: 16px;
-  background: var(--white); border-radius: 50%; transition: transform .14s ease-out;
+  background: var(--white); border-radius: 50%; transition: transform .12s ease-out;
 }
 input[type=checkbox]:checked { background: var(--accent) }
 input[type=checkbox]:checked::before { transform: translateX(16px) }
@@ -301,13 +301,13 @@ q,blockquote,#dialogBody :is(p,small) { hanging-punctuation: first last }
 /* Workspace rails */
 header,main,footer,#mobileTabs { padding-inline: var(--edge); width: 100% }
 header { height: var(--bar); background: var(--paper); border-bottom: 1px solid var(--line) }
-.logo { color: var(--white); background: var(--accent); border-radius: 9px; display: grid; place-items: center; margin-right: 9px; width: 34px; height: 34px }
+.logo { color: var(--white); background: var(--accent); border-radius: 8px; display: grid; place-items: center; margin-right: 8px; width: 32px; height: 32px }
 .logo .ico { width: 24px; height: 24px }
 nav { height: 100%; margin-left: clamp(20px,3vw,50px); gap: 18px }
-.navbtn { height: 100%; padding: 0 4px; position: relative; color: var(--mute); font-size: .9375rem; border-radius: 0 }
+.navbtn { height: 100%; padding: 0 4px; position: relative; color: var(--mute); font-size: var(--small); border-radius: 0 }
 .navbtn.current,.tabs button.active { color: var(--green); position: relative; background: transparent }
 .navbtn.current::after,.tabs .active::after { content: ''; position: absolute; bottom: 0; inset-inline: 0; height: 3px; border-radius: 3px; background: var(--green) }
-.navbtn b,.pill,.tabs b { font-size: var(--note); line-height: 22px; background: var(--soft); color: var(--mute); min-width: 22px; padding: 0 7px; border-radius: 14px; text-align: center; overflow-wrap: anywhere }
+.navbtn b,.pill,.tabs b { font-size: var(--note); line-height: 20px; color: var(--mute); text-align: center; overflow-wrap: anywhere; font-weight: 500 }
 #queueCountBadge { max-width: 6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 header .icon { color: var(--mute) }
 header .icon .ico { width: 20px; height: 20px }
@@ -316,32 +316,32 @@ header #btnLoadProject { padding-inline: 9px }
 main {
   height: calc(100dvh - var(--bar) - var(--foot) - var(--mobile-bar));
   min-height: 628px; padding-top: var(--gap); display: grid; gap: var(--gap);
-  grid-template-columns: clamp(264px,20.7vw,316px) minmax(0,1fr) clamp(320px,24.6vw,394px);
+  grid-template-columns: clamp(260px,20vw,304px) minmax(0,1fr) clamp(320px,24vw,372px);
   grid-template-rows: minmax(0,1fr);
 }
 aside,.card,#panelMeasurements { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
 aside { gap: var(--gap); overflow-y: auto; overscroll-behavior: contain }
 .card { border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); box-shadow: var(--card-shadow) }
-.pad { flex: none; padding: var(--pad); gap: 11px }
-.pad h2 { margin-bottom: 3px; flex-wrap: wrap }
-.pill { background: var(--tint); color: var(--green); padding: 1px 9px; font-weight: 700; max-width: 100% }
-#scaleStatusBadge:not(.set) { color: var(--mute); background: var(--soft); border: 1px solid var(--line) }
+.pad { flex: none; padding: var(--pad); gap: 12px }
+.pad h2 { margin-bottom: 0; flex-wrap: wrap }
+.pill { max-width: 100%; font-weight: 500 }
+#scaleStatusBadge:not(.set) { color: var(--mute) }
 #setup .icon:not(.edge) { min-height: 30px; width: 30px; color: var(--mute); margin: -3px -4px -3px 0 }
-.pad>label[for],.label { margin-bottom: -6px }
-.segment { padding: 3px; gap: 4px; background: var(--soft); border-radius: 9px; border: 1px solid var(--border) }
+.pad>label[for],.label { margin-bottom: -4px }
+.segment { padding: 3px; gap: 4px; background: var(--soft); border-radius: 8px; border: 1px solid var(--border) }
 .segment button { flex: 1; gap: 6px; padding: 0 3px; min-height: 32px; border-radius: 6px; color: var(--mute) }
-.segment button[aria-pressed=true] { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--green) }
+.segment button[aria-pressed=true] { background: var(--paper); color: var(--green); outline: 1px solid var(--green) }
 .segment i { flex: none; width: 12px; height: 12px; background: var(--tray); border: 1px solid var(--border); border-radius: 50% }
 .segment button+button i { background: var(--white) }
 .cap,.display label,.options>* { justify-content: space-between }
 .cap input[type=number] { width: 104px; height: 36px; padding-inline: 8px }
-.options { padding: 12px 1px 3px; display: grid; gap: 9px; font-size: var(--small) }
+.options { padding: 12px 0 4px; display: grid; gap: 8px; font-size: var(--small) }
 .options input[type=range] { margin-bottom: 4px }
-#tracer { max-width: 50%; height: 36px; font-size: var(--small); font-weight: 700; color: var(--green); padding-inline: 8px; background: var(--tint) }
-#boostHint { background: var(--tint); color: var(--green); padding: 10px; border-radius: 8px }
-#boostHint b { color: inherit; display: block; margin-bottom: 3px }
+#tracer { max-width: 56%; height: 36px; font-size: var(--small); font-weight: 600; padding-inline: 8px }
+#boostHint { color: var(--mute); margin-top: -4px }
+
 #fitTicks { font-size: var(--small); color: var(--green); min-height: 32px }
-#customDetection { padding: 10px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); display: grid; gap: 8px; min-width: 0 }
+#customDetection { padding: 10px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); display: grid; gap: 8px; min-width: 0 }
 #customDetection .cap { flex-wrap: wrap; gap: 4px }
 #customDetection strong { color: var(--ink); font-size: var(--small) }
 #resetCustom { font-size: var(--note); color: var(--green); min-height: 32px; padding-inline: 2px }
@@ -359,9 +359,9 @@ aside { gap: var(--gap); overflow-y: auto; overscroll-behavior: contain }
 #editor { overflow: auto; container-type: inline-size }
 #editor.full { position: fixed; inset: 0; z-index: 5; border-radius: 0 }
 #editor>* { flex: none }
-.toolbar,.viewbar,#photoBar { padding: 9px 12px; gap: 3px; flex-wrap: wrap }
+.toolbar,.viewbar,#photoBar { padding: 8px 12px; gap: 4px; flex-wrap: wrap }
 .toolbar { border-bottom: 1px solid var(--line) }
-.toolbar .plain { min-height: 36px; padding-inline: 9px; gap: 6px }
+.toolbar .plain { min-height: 36px; padding-inline: 8px; gap: 4px }
 .toolbar .active .select { fill: currentColor; fill-opacity: .12 }
 #toolbarAutoDetect:hover { color: var(--white); background: var(--accent) }
 #editor #canvasContainer { position: relative; flex: 1 0 200px; isolation: isolate; background: var(--stage); overflow: hidden }
@@ -372,8 +372,8 @@ aside { gap: var(--gap); overflow-y: auto; overscroll-behavior: contain }
   border: 1px dashed var(--dash); border-radius: 10px; text-align: center; overflow: auto;
 }
 #emptyCanvasPrompt { background: var(--stage); gap: 8px }
-#emptyCanvasPrompt h2 { font-size: clamp(1.125rem,4.4cqw,1.5rem); line-height: 1.25; letter-spacing: -.03em }
-#emptyCanvasPrompt p { color: var(--mute); font-size: .9375rem }
+#emptyCanvasPrompt h2 { font-size: clamp(1.125rem,4.4cqw,1.375rem); line-height: 1.25; letter-spacing: -.03em }
+#emptyCanvasPrompt p { color: var(--mute); font-size: var(--small) }
 #emptyCanvasPrompt .upload { width: 24px; height: 24px; margin-bottom: 8px; color: var(--green) }
 #choose { margin: 11px 0 4px; padding-inline: 22px; min-height: 44px; font-size: .9375rem }
 #emptyCanvasPrompt .row { gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px }
@@ -381,7 +381,7 @@ aside { gap: var(--gap); overflow-y: auto; overscroll-behavior: contain }
 #emptyCanvasPrompt .plain:hover { text-decoration: underline; text-underline-offset: 3px }
 #dropHint { display: none }
 .drag #dropHint { display: flex; background: var(--tint); color: var(--green); font-weight: 700; border-color: var(--green); pointer-events: none }
-.viewbar { border-top: 1px solid var(--line); padding-block: 7px; gap: 2px }
+.viewbar { border-top: 1px solid var(--line); padding-block: 8px; gap: 2px }
 .legend { gap: 16px; font-size: var(--small); color: var(--fg) }
 .legend span { gap: 6px }
 .legend span::before { content: ''; background: var(--seed); width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border) }
@@ -414,13 +414,13 @@ aside { gap: var(--gap); overflow-y: auto; overscroll-behavior: contain }
 #reviewTrace.attention,.tag.Review,.tag.Missing { color: var(--review); background: var(--review-bg); border-color: var(--review) }
 
 /* Results */
-#stats>div { display: grid; grid-template-columns: 36px auto minmax(0,1fr); align-items: center; column-gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--small) }
-#stats .ico { grid-area: 1/1/3/2; color: var(--green); background: var(--tint); padding: 7px; border-radius: 9px; width: 36px; height: 36px }
-#stats>div:nth-child(2) .ico { color: var(--blue); background: var(--sky) }
-#stats>div:last-child .ico { color: var(--fg); background: var(--soft) }
+#stats>div { display: grid; grid-template-columns: 20px auto minmax(0,1fr); align-items: center; column-gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--small) }
+#stats .ico { grid-area: 1/1/3/2; color: var(--green); width: 20px; height: 20px }
+#stats>div:nth-child(2) .ico { color: var(--blue) }
+#stats>div:last-child .ico { color: var(--fg) }
 #stats span { grid-area: 1/2/3/3; white-space: nowrap }
 #stats strong,#stats small { overflow-wrap: anywhere; text-align: right }
-#stats strong { font-size: 1.0625rem; letter-spacing: -.015em }
+#stats strong { font-size: 1.125rem; letter-spacing: -.015em }
 #stats>div:first-child { padding-top: 0 }
 #moreStats .options span { flex-wrap: wrap }
 .records { flex: 1; min-height: 314px; overflow: hidden }
@@ -434,7 +434,7 @@ aside { gap: var(--gap); overflow-y: auto; overscroll-behavior: contain }
 .tableTools { padding: 12px var(--pad); gap: 4px }
 .tableTools label { height: 36px; color: var(--mute); flex: 1; min-width: 0; gap: 0; margin-right: 3px }
 .tableTools input[type=search] { padding: 0 0 0 6px }
-.tableTools .ico { width: 17px }
+.tableTools .ico { width: 18px }
 #tableScroll,#panelHistory { overflow: auto; flex: 1; display: flex; flex-direction: column }
 table { width: 100%; border-spacing: 0; text-align: center; font-size: var(--small) }
 thead { position: sticky; top: 0; z-index: 1 }
@@ -444,24 +444,32 @@ th[aria-sort=ascending] button::after { content: '↑' }
 th[aria-sort=descending] button::after { content: '↓' }
 th:first-child,td:first-child { padding-left: 9px }
 th:last-child,td:last-child { padding-right: 9px }
-td { height: 42px; border-bottom: 1px solid var(--line); padding: 4px 3px; white-space: nowrap }
+td { height: 40px; border-bottom: 1px solid var(--line); padding: 4px; white-space: nowrap }
 td:nth-child(2) { color: var(--green) }
 td:nth-child(3) { color: var(--blue) }
 td:first-child,td:nth-child(4) { font-weight: 700 }
+#tableScroll td:nth-child(n+2):nth-child(-n+4) { text-align: right; padding-right: 8px }
+#tableScroll th:nth-child(n+2):nth-child(-n+4) button { justify-content: flex-end; padding-right: 8px }
+#tableScroll td:first-child { font-weight: 600; color: var(--ink) }
+#tableScroll td:nth-child(4) { color: var(--ink); font-weight: 600 }
+#tableScroll td:last-child { text-align: center }
+#tableScroll td .tag { background: transparent; padding: 0 4px; font-weight: 600 }
+#tableScroll tr[aria-selected=true] td:first-child { box-shadow: inset 3px 0 0 var(--green) }
+#axisControl { flex-wrap: wrap }
 tr[data-id] { cursor: pointer }
 tbody tr:hover { background: var(--soft) }
 tbody tr[aria-selected=true] { background: var(--tint) }
 .tag { display: inline-flex; align-items: center; font-weight: 700; font-size: var(--note); padding: 3px 6px; border-radius: 6px; color: var(--mute); background: var(--soft) }
 .tag.Checked { background: var(--tint); color: var(--green) }
 .tag.Manual { background: var(--sky); color: var(--blue) }
-.boostMark { display: block; color: var(--green); font-weight: 700 }
+.boostMark { display: block; font-size: var(--note); font-weight: 500; color: var(--mute) }
 .empty { display: flex; align-items: center; justify-content: center; text-align: center; flex: 1; gap: 5px; flex-direction: column; color: var(--mute); font-size: var(--small); padding: 18px 10px }
 .empty b { color: var(--fg) }
 .empty .ico { width: 24px; height: 24px; stroke-width: 1.6; color: var(--mute); margin-bottom: 6px }
-#units { padding: 10px var(--pad); color: var(--mute); font-size: var(--note); border-top: 1px solid var(--line); flex: none }
+#units { padding: 8px var(--pad); color: var(--mute); font-size: var(--note); border-top: 1px solid var(--line); flex: none }
 #historyList { padding: 0 var(--pad); height: 100% }
 #historyList .empty { height: 100% }
-#historyList .history { padding: 13px 0; border-bottom: 1px solid var(--line); font-size: var(--small); overflow-wrap: anywhere }
+#historyList .history { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--small); overflow-wrap: anywhere }
 .history button { min-height: 34px; margin-left: auto; padding-inline: 8px; font-size: var(--note) }
 .history small { display: block; margin-top: 4px }
 #missing { border-top: 1px solid var(--line); border-radius: 0; color: var(--green); background: var(--tint); padding: 8px }
@@ -473,9 +481,9 @@ footer span,footer button { flex: none }
 footer .spacer { flex: 1 }
 
 /* Dialogs and previews */
-dialog { border: 1px solid var(--line); width: min(480px,94vw); max-height: 90dvh; border-radius: 14px; padding: 0; background: var(--paper); color: var(--fg); box-shadow: 0 14px 52px color-mix(in srgb,var(--tray) 18%,transparent) }
+dialog { border: 1px solid var(--line); width: min(480px,94vw); max-height: 90dvh; border-radius: 12px; padding: 0; background: var(--paper); color: var(--fg); box-shadow: none }
 dialog::backdrop { background: var(--scrim) }
-.dlgTitle { padding: 14px var(--pad); border-bottom: 1px solid var(--line); justify-content: space-between; position: sticky; top: 0; background: var(--paper); z-index: 3 }
+.dlgTitle { padding: 12px var(--pad); border-bottom: 1px solid var(--line); justify-content: space-between; position: sticky; top: 0; background: var(--paper); z-index: 3 }
 .dlgTitle h2 { font-size: 1.25rem; overflow-wrap: anywhere }
 #dialogBody { padding: var(--pad); display: grid; gap: 12px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr) }
 #dialogBody>* { min-width: 0 }
@@ -508,7 +516,7 @@ dialog::backdrop { background: var(--scrim) }
 #queuePages { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap }
 #queuePages button { padding-inline: 9px }
 #shortcuts { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 9px 16px; font-size: var(--small) }
-#toast { position: fixed; z-index: 30; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--toast); color: var(--white); padding: 12px 18px; border-radius: 10px; box-shadow: 0 4px 14px color-mix(in srgb,var(--toast) 17%,transparent); pointer-events: none; font-size: var(--small); width: max-content; max-width: 90vw; overflow-wrap: anywhere }
+#toast { position: fixed; z-index: 30; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--toast); color: var(--white); padding: 12px 18px; border-radius: 10px; box-shadow: none; pointer-events: none; font-size: var(--small); width: max-content; max-width: 90vw; overflow-wrap: anywhere }
 #toast:empty { display: none }
 progress { width: 100% }
 /* Fit the editor to its actual panel width, including fullscreen and split screens. */
@@ -558,21 +566,21 @@ progress { width: 100% }
   #selectedOverlayBar { padding: 6px; gap: 4px }
 }
 @media (max-height: 850px) {
-  :root { --gap: 12px; --pad: 15px; --height: 37px; --bar: 60px; --foot: 38px }
-  .pad { gap: 9px }
+  :root { --gap: 12px; --pad: 16px; --height: 36px; --bar: 60px; --foot: 40px }
+  .pad { gap: 8px }
   .pad h2 { margin-bottom: 0 }
-  #stats>div { padding: 7px 0 }
+  #stats>div { padding: 8px 0 }
 }
 @media (max-width: 1210px) {
-  :root { --edge: max(14px,env(safe-area-inset-left),env(safe-area-inset-right)); --gap: 12px; --pad: 14px }
-  main { grid-template-columns: 250px minmax(0,1fr) 308px }
+  :root { --edge: max(12px,env(safe-area-inset-left),env(safe-area-inset-right)); --gap: 12px; --pad: 12px }
+  main { grid-template-columns: 250px minmax(0,1fr) 304px }
   header { gap: 5px }
   nav { gap: 12px; margin-left: 18px }
   .tabs { gap: 16px }
 }
 @media (max-width: 1090px) { #btnLoadProject span { display: none } }
 @media (max-width: 980px) {
-  :root { --foot: 38px; --bar: 60px; --pad: 18px; --mobile-bar: 48px }
+  :root { --foot: 40px; --bar: 60px; --pad: 16px; --mobile-bar: 48px }
   #mobileTabs { display: flex; align-items: center; justify-content: center; gap: 6px; padding-top: 8px; height: var(--mobile-bar) }
   #mobileTabs button { min-height: 38px; font-size: .9375rem }
   #mobileTabs .active { box-shadow: inset 0 0 0 1px var(--green) }
@@ -588,7 +596,7 @@ progress { width: 100% }
   #customDetection input[type=range] { height: 30px }
 }
 @media (max-width: 675px) {
-  :root { --edge: max(10px,env(safe-area-inset-left),env(safe-area-inset-right)); --bar: 56px; --pad: 15px; --height: 40px }
+  :root { --edge: max(12px,env(safe-area-inset-left),env(safe-area-inset-right)); --bar: 56px; --pad: 16px; --height: 40px }
   header { gap: 3px }
   h1 { font-size: 1.125rem }
   .logo { margin-right: 6px; width: 28px; height: 28px; border-radius: 8px }
@@ -607,7 +615,7 @@ progress { width: 100% }
   .dlgTitle h2 { font-size: 1.125rem }
 }
 @media (max-width: 380px) {
-  :root { --edge: max(8px,env(safe-area-inset-left),env(safe-area-inset-right)); --pad: 13px }
+  :root { --edge: max(8px,env(safe-area-inset-left),env(safe-area-inset-right)); --pad: 12px }
   header { gap: 1px }
   nav { margin: 0 }
   h1 { font-size: 1.0625rem }
@@ -651,7 +659,7 @@ progress { width: 100% }
 <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
 <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM10 8l6 4-6 4Z"/></symbol>
-<symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 15 15 2l7 7L9 22ZM12 5l3 3M9 8l2 2m-5 1 3 3m-5 0 2 2"/></symbol>
+<symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 15 15 2l7 7L9 22ZM12 5l3 3M9 8l2 2M6 11l3 3"/></symbol>
 <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M2 12h20"/></symbol>
 <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M11 3h2m-2 18h2M3 11v2m18-2v2"/></symbol>
 <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0ZM14 17a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z"/></symbol>
@@ -711,13 +719,13 @@ progress { width: 100% }
       <div class="compound" id="knownLengthGroup"><input id="knownLengthInput" required aria-describedby="knownLengthError scaleHelp" aria-invalid="false" list="lengths" type="number" min="0.0000001" max="10000000" value="10" step="any"><select id="unitSelect" aria-label="Reference unit"><option>mm</option><option>cm</option></select></div>
       <p class="fieldError" id="knownLengthError" role="alert"></p>
       <div class="row"><button class="wide" id="modeCalibrate" aria-describedby="appErrorText" title="Mark two ruler points on the photo (C)"><svg aria-hidden="true" class="ico ruler"><use href="#i-ruler"/></svg>Draw ruler<kbd>C</kbd></button><button class="hidden icon edge" id="clearScale" title="Remove scale" aria-label="Remove scale"><svg aria-hidden="true" class="ico close"><use href="#i-close"/></svg></button></div><button class="plain hidden wide" id="fitTicks" aria-describedby="tickError" title="Snap to evenly spaced marks along the drawn ruler">Fit to ruler ticks</button>
-      <p id="scaleHelp" class="calibrationNote hidden" aria-live="polite">Lengths are in pixels. Draw a ruler line for mm or cm.</p>
+      <p id="scaleHelp" class="calibrationNote hidden" aria-live="polite">Lengths are in pixels. Detect or draw a ruler for mm or cm.</p>
       <p id="tickError" class="fieldError" role="alert"></p>
     </section>
     <section class="card pad">
       <h2><svg aria-hidden="true" class="ico scan"><use href="#i-scan"/></svg>Detection<span class="spacer"></span><button class="icon" id="reset" title="Restore default detection settings" aria-label="Restore detection defaults"><svg aria-hidden="true" class="ico reset"><use href="#i-reset"/></svg></button></h2>
-      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer. Custom lets you tune roots and shoots. Boost uses multi-stage open-source CV and may take longer."><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic</option><option value="custom">Custom</option><option value="boost">Boost</option></select></div>
-      <small id="boostHint" class="hidden"><b>Boost · offline CV</b>Checks faint roots, glare and crossings. Scans may take longer.</small>
+      <div class="cap"><label for="tracer">Tracing</label><select id="tracer" title="Enhanced follows branches. Fine uses more pixels. Classic uses the legacy first-arrival tracer. Custom lets you tune roots and shoots. Boost checks faint strands and crossings and may take longer."><option value="boost">Boost</option><option value="enhanced">Enhanced</option><option value="fine">Fine detail</option><option value="classic">Classic</option><option value="custom">Custom</option></select></div>
+      <small id="boostHint" class="hidden">Checks faint roots and crossings offline. Scans may take longer.</small>
       <section id="customDetection" class="hidden" aria-labelledby="customTitle">
         <div class="cap"><strong id="customTitle">Custom Detection</strong><button id="resetCustom" class="plain">Reset custom</button></div>
         <fieldset>
@@ -742,13 +750,13 @@ progress { width: 100% }
         <small>Lower thresholds include fainter tissue. Run Auto-detect to apply.</small>
       </section>
       <span class="label">Background</span>
-      <div id="background" class="segment" role="group" aria-label="Background"><button data-bg="dark" aria-pressed="true"><i></i>Dark tray</button><button data-bg="light" aria-pressed="false"><i></i>Light paper</button></div>
+      <div id="background" class="segment" role="group" aria-label="Background"><button data-bg="dark" aria-pressed="true"><i></i>Dark</button><button data-bg="light" aria-pressed="false"><i></i>Light</button></div>
       <div class="cap"><label for="maxSeedlingsInput">Max seedlings</label><input id="maxSeedlingsInput" aria-describedby="maxSeedlingsError" aria-invalid="false" list="limits" type="number" min="1" step="1" placeholder="Auto"></div>
       <p class="fieldError" id="maxSeedlingsError" role="alert"></p>
       <label class="cap">Detect isolate label<input type="checkbox" id="chkAutoLabel" role="switch" aria-controls="labelTools labelBar"></label>
       <div id="labelTools" class="hidden">
         <div class="row"><button id="markLabel">Mark label</button><button id="findLabel">Find again</button><button id="clearLabel">Clear label</button></div>
-        <small id="labelGuide">New scans skip the outlined label, lid and ruler areas. Check the outlines before tracing. Online text reading downloads OCR files and runs on this device.</small>
+        <small id="labelGuide">Check the outlines before scanning. Outlined areas are excluded. Online text reading downloads a model and runs locally.</small>
         <label id="lidOption" class="cap hidden">Mask circular lid<input id="maskLid" type="checkbox" role="switch"></label>
         <label id="rulerOption" class="cap hidden">Mask edge ruler<input id="maskRuler" type="checkbox" role="switch"></label>
       </div>
@@ -806,7 +814,7 @@ progress { width: 100% }
       <div id="emptyCanvasPrompt" role="group" aria-labelledby="uploadTitle">
         <svg aria-hidden="true" class="ico upload" width="24" height="24"><use href="#i-upload"/></svg>
         <h2 id="uploadTitle">Add seedling photos</h2>
-        <p>Drag and drop one or more photos here.</p>
+        <p>Drop one or more photos here.</p>
         <button id="choose" aria-describedby="uploadFormats appErrorText" class="primary">Choose photos</button>
         <small id="uploadFormats">JPG, PNG or WebP</small>
         <div class="row">
@@ -857,7 +865,7 @@ progress { width: 100% }
         </div>
         <div id="tableScroll">
           <table aria-label="Measurements"><thead><tr><th><button>ID</button></th><th><button>Shoot</button></th><th><button>Root</button></th><th><button>Total</button></th><th><button title="Review status. Select a row to inspect the seedling.">Status</button></th></tr></thead><tbody id="tableBody"></tbody></table>
-          <div class="empty" id="emptyData"><svg aria-hidden="true" class="ico table"><use href="#i-table"/></svg><b>No measurements yet</b><span>Run Auto-detect or add a seed.</span></div>
+          <div class="empty" id="emptyData"><svg aria-hidden="true" class="ico table"><use href="#i-table"/></svg><b>No measurements yet</b><span>Select Auto-detect or add a seed.</span></div>
         </div>
         <button id="missing" class="plain hidden" title="Inspect uncertain or missing paths"></button>
         <div id="units" class="hidden"></div>
@@ -1634,7 +1642,7 @@ function* boostRidges(lum,valid,seeds,green,glare,mask,strength,w,h,scale,hi,lig
 // Only refine supported internal peaks. Never move a seed, endpoint or bridge.
 // Boost only. A narrow, image-guided search around the proposed path keeps
 // the tip and seed fixed. Work in image pixels, before ROI remapping.
-function* polishTraces(roots,shoots,seeds,w,h,scale,lum,greens,valid,glare,sign,hi){
+function* polishTraces(roots,shoots,seeds,w,h,scale,lum,greens,valid,glare,sign,hi,data){
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const unit=(x,y)=>{const d=Math.hypot(x,y)||1;return {x:x/d,y:y/d}};
   const at=(x,y)=>Math.round(y)*w+Math.round(x);
@@ -1746,6 +1754,140 @@ function* polishTraces(roots,shoots,seeds,w,h,scale,lum,greens,valid,glare,sign,
     if(sm.some((p,j)=>!inside(p.x,p.y)||(j&&dist(p,sm[j-1])>2.5)))return a;
     return sm;
   }
+  // Additional hypotheses for crowded fibrous samples. Follow profile peaks
+  // directly in the source image, independent of the thinned network.
+  const step=Math.min(1.8,Math.sqrt(scale)),limit=Math.min(850,Math.ceil(440*scale/step));
+  const low=Math.max(6,hi*.3);
+  const blocked=(x,y)=>!inside(x,y)||glare[at(x,y)];
+  function blade(x,y){
+    const i=at(x,y)*4;
+    return data[i+1]>data[i]+3||data[i+1]>=data[i]-4&&data[i+1]-data[i+2]>33;
+  }
+  function response(x,y,u,v,flank=2.8*step){
+    if(blocked(x,y)||blade(x,y))return 0;
+    const m=sign*value(x,y,lum),l=sign*value(x-v*flank,y+u*flank,lum),r=sign*value(x+v*flank,y-u*flank,lum);
+    const a=m-Math.max(l,r),b=m-Math.min(l,r);
+    const ridge=.74*a+.26*Math.min(80,b);
+    if(!(ridge>=low&&a>-8))return 0;
+    const k=at(x,y)*4,warm=sign===1?Math.min(1,Math.max(0,(data[k]-data[k+2])/21)):0;
+    return Math.min(1,ridge/66)*.66+.19+.15*warm;
+  }
+  function track(seed,start,dir,others,flank){
+    let p=start,d=dir,gaps=0,turn=0,signal=0,tissue=0,pending=0,peak=0;
+    const line=[{x:seed.cx,y:seed.cy},start];
+    const core=s=>Math.hypot(p.x-s.cx,p.y-s.cy)<s.radius*.46;
+    for(let it=0;it<limit;it++){
+      if(++work>90000)return null;
+      let best=null,score=0;
+      for(let k=-5;k<=5;k++){
+        const f=k*.16,u=d.x-f*d.y,v=d.y+f*d.x;
+        const x=p.x+u*step,y=p.y+v*step;
+        if(blocked(x,y))continue;
+        const next=unit(u,v),a=response(x,y,next.x,next.y,flank);
+        const b=response(x+u*step,y+v*step,next.x,next.y,flank);
+        const c=response(x+u*step*2,y+v*step*2,next.x,next.y,flank);
+        const s=a*.58+b*.28+c*.14-.40*f*f;
+        if(a&&s>score){best={x,y,next,a};score=s}
+      }
+      if(!best){
+        // A short occlusion must end on a sustained, aligned ridge.
+        if(it<4||gaps>=3)break;
+        // Reacquire on the far side of a blade using the incoming tangent.
+        // A single bright speck or a parallel shoot edge is insufficient.
+        let green=false;
+        const crowded=others.some(s=>Math.hypot(p.x-s.cx,p.y-s.cy)<1.15*s.radius);
+        const tail=line[Math.max(1,line.length-8)];
+        const heading=crowded?d:unit(p.x-tail.x,p.y-tail.y);
+        for(let j=1;j<=9;j++){
+          const x=p.x+step*j*d.x,y=p.y+step*j*d.y;
+          if(blocked(x,y)||j>(crowded?7:4)&&!green)break;
+          if(blade(x,y))green=true;
+          if(j===1)continue;
+          for(let k=-4;k<=4;k++){
+            const f=.13*k,next=unit(heading.x-f*heading.y,heading.y+f*heading.x);
+            const x=p.x+step*j*next.x,y=p.y+step*j*next.y;
+            const a=response(x,y,next.x,next.y,flank);
+            if(a<.26)continue;
+            let hits=0,sum=0;
+            for(let t=1;t<=4;t++){
+              const v=response(x+t*step*next.x,y+t*step*next.y,next.x,next.y,flank);
+              if(v>.27)hits++;sum+=v;
+            }
+            if(hits<3||sum<(green?1.1:crowded?1.85:1.45))continue;
+            const rank=a*.35+sum*.16-f*f*.6-.04*j;
+            if(rank>score){score=rank;best={x,y,next,a}}
+          }
+          if(best)break;
+        }
+        if(!best)break;
+        pending=1;
+      }
+      if(pending){gaps++;pending=0}
+      const {x,y,next,a}=best;
+      const last=d;
+      d=unit(.57*d.x+.43*next.x,.57*d.y+.43*next.y);
+      turn+=1-last.x*d.x-last.y*d.y;
+      signal+=a;tissue++;peak=Math.max(peak,a);
+      p={x,y};
+      if(others.some(core)||dist(p,line[0])<seed.radius*.55)break;
+      if(line.length>13&&dist(p,line.at(-11))<step*5)return null;
+      line.push(p);
+    }
+    if(tissue<10||tissue+1>=limit||signal/tissue<.40||peak<.65)return null;
+    // Trim weak runs on flat paper or in the shadow beside a blade.
+    while(line.length>6){
+      const q=line.at(-1),p=line.at(-5),v=unit(q.x-p.x,q.y-p.y);
+      const a=sign*value(q.x,q.y,lum),b=sign*value(q.x-v.y*1.9*step,q.y+v.x*1.9*step,lum),
+        c=sign*value(q.x+v.y*1.9*step,q.y-v.x*1.9*step,lum);
+      if(a-(b+c)*.5>low*1.14&&a-Math.max(b,c)>low*.22)break;
+      line.pop();
+    }
+    const end=line.at(-1);
+    if(others.some(s=>Math.hypot(end.x-s.cx,end.y-s.cy)<s.radius*1.2))return null;
+
+    return {line,gaps,turn,signal:signal/tissue,dir:d};
+  }
+  function* proposals(seed){
+    const rays=[],others=seeds.filter(s=>s!==seed);
+    for(const factor of [.65,.89,1.18]){
+      const radius=Math.max(5*step,Math.min(26*step,factor*seed.radius));
+      const count=Math.ceil(radius*7/step);
+      const start={x:seed.cx,y:seed.cy};
+      for(let i=0;i<count;i++){
+        const angle=i*2*Math.PI/count,u=Math.cos(angle),v=Math.sin(angle);
+        const p={x:start.x+radius*u,y:start.y+radius*v};
+        const quality=response(p.x,p.y,u,v);
+        if(quality<.32)continue;
+        let sum=0;
+        for(let j=1;j<=5;j++){
+          const t=radius*(.25+j*.12);
+          sum+=response(start.x+u*t,start.y+v*t,u,v);
+        }
+        if(sum<.25)continue;
+        rays.push({p,u,v,quality,base:sum/5});
+      }
+    }
+    rays.sort((a,b)=>b.quality-a.quality);
+    const selected=[],found=[];
+    for(const ray of rays){
+      if(selected.some(p=>dist(p,ray.p)<2.5*step))continue;
+      selected.push(ray.p);
+      if(selected.length>20||work>90000)break;
+      yield;
+      for(const flank of [2.8*step,1.65*step]){
+        const a=track(seed,ray.p,{x:ray.u,y:ray.v},others,flank);
+        if(!a)continue;
+        const pts=a.line,tip=pts.at(-1);
+        let length=0;
+        for(let j=1;j<pts.length;j++)length+=dist(pts[j],pts[j-1]);
+        const reach=dist(pts[0],tip);
+        const score=length*(.70+.30*a.signal+.17*ray.base)-a.gaps*2.5*step-10*a.turn*step;
+        found.push({...a,base:ray.base,length,reach,score});
+      }
+    }
+    return found.sort((a,b)=>b.score-a.score);
+  }
+
   for(let i=0;i<seeds.length;i++){
     const seed=seeds[i],root=roots[i],shoot=shoots[i];
     if(root.points.length){
@@ -1760,6 +1902,126 @@ function* polishTraces(roots,shoots,seeds,w,h,scale,lum,greens,valid,glare,sign,
     }
     if(shoot.points.length)shoot.points=yield* refine(shoot.points,true,seed);
   }
+  // Keep graph assignments unless a substantially longer supported fiber
+  // survives both an image check and an ownership check. Resolve the largest
+  // gains first. Nearby tips and extended shared runs are exclusive.
+  let work=0;
+  const length=a=>a.slice(1).reduce((r,p,i)=>r+dist(p,a[i]),0);
+  const offers=[];
+  for(const [id,seed] of seeds.entries()){
+    const current=roots[id],base=length(current.points);
+    if(work>90000)break;
+    if((!current.notes.length&&base>0)||base>limit*step*.88)continue;
+    const choices=yield* proposals(seed);
+    const tips=[];
+    for(const a of choices){
+      if(a.signal<.58||a.gaps>2||a.score<base*1.16||a.length<Math.max(base*1.19,base+8*step,seed.radius*2.2))continue;
+      if(a.reach<seed.radius*1.35||a.length>4*a.reach||a.turn>1.3)continue;
+      const end=a.line.at(-1);
+      if(tips.some(q=>dist(q,end)<3*step))continue;
+      if(a.line.some(p=>blocked(p.x,p.y)))continue;
+      const path=yield* refine(a.line,false,seed);
+      if(path.length<8||path.some((p,k)=>blocked(p.x,p.y)||(k&&dist(p,path[k-1])>2.5)))continue;
+      const len=length(path);
+      if(len<base*1.16||len<base+7*step)continue;
+      let occluded=false,nearSeed=false,solid=0,run=0,weakest=0;
+      for(let k=1;k<path.length;k++){
+        const p=path[k];
+        if(k%2===0&&seeds.some(s=>s!==seed&&Math.hypot(s.cx-p.x,s.cy-p.y)<s.radius*.45)){occluded=true;break}
+        if(k<seed.radius*.8)continue;
+        if(k%5===0&&seeds.some(s=>s!==seed&&Math.hypot(s.cx-p.x,s.cy-p.y)<s.radius*1.45))nearSeed=true;
+        const q=path[Math.max(0,k-3)],r=path[Math.min(path.length-1,k+3)],d=unit(r.x-q.x,r.y-q.y);
+        if(response(p.x,p.y,d.x,d.y)||response(p.x,p.y,d.x,d.y,1.65*step)){solid++;run=0}
+        else weakest=Math.max(weakest,++run);
+      }
+      if(occluded||weakest>9*step||solid<.71*(path.length-seed.radius*.8))continue;
+      tips.push(end);
+      offers.push({id,path,nearSeed,gaps:a.gaps,gain:a.score-base});
+      if(tips.length>=4)break;
+    }
+  }
+  if(offers.length){
+    const assigned=new Set(),owners=new Uint8Array(w*h);
+    for(const offer of offers.sort((a,b)=>b.gain-a.gain)){
+      yield;
+      const {id,path,nearSeed,gaps}=offer;
+      if(assigned.has(id))continue;
+      let conflict=false;
+      owners.fill(0);
+      for(const [j,other] of roots.entries()){
+        if(j===id||!other.points.length)continue;
+        if(dist(path.at(-1),other.points.at(-1))<5*step){conflict=true;break}
+        for(const p of other.points){
+          const x=Math.round(p.x),y=Math.round(p.y);
+          for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+            if(x+dx>=0&&x+dx<w)owners[(y+dy)*w+x+dx]=1;
+          }
+        }
+      }
+      let run=0,count=0;
+      for(const p of path){
+        if(owners[at(p.x,p.y)]){run++;count++}else run=0;
+        if(run>5*step||count>path.length*.14){conflict=true;break}
+      }
+      if(conflict)continue;
+      const root=roots[id];
+      root.points=path;
+      root.notes=['Check alternate root'];
+      if(gaps)root.notes.push('Bridged gap');
+      if(nearSeed||count)root.notes.push('Check crossing');
+      root.score=Math.min(root.score||70,nearSeed||gaps?65:76);
+      assigned.add(id);
+    }
+  }
+  // If an erased seed disk left a connector crossing an empty patch, fit
+  // that connector again. Keep the distal trace and the tip fixed.
+  for(let id=0;id<roots.length;id++){
+    const path=roots[id].points,seed=seeds[id];
+    if(!roots[id].notes.length||path.length<2.1*seed.radius||path.length>5200)continue;
+    const n=Math.min(path.length-1,Math.round(seed.radius*1.85));
+    if(n<12||n>120)continue;
+    const A=path[0],B=path[n],L=dist(A,B);
+    if(L<.67*n)continue;
+    const v=unit(B.x-A.x,B.y-A.y),r=Math.min(15,Math.ceil(seed.radius*.72)),W=2*r+1,m=Math.round(L);
+    const center=(i,j)=>({x:A.x+i*(B.x-A.x)/m-j*v.y,y:A.y+i*(B.y-A.y)/m+j*v.x});
+    const flank=(p,d)=>sign*value(p.x-d*v.y,p.y+d*v.x,lum);
+    const evidence=p=>{
+      if(blocked(p.x,p.y)||blade(p.x,p.y))return 0;
+      const z=flank(p,0),f=3.2*step;
+      const c=z-.5*(flank(p,f)+flank(p,-f));
+      return c>low?Math.min(1,c/55):0;
+    };
+    function merit(a){
+      let total=0;
+      for(let j=Math.ceil(a.length*.27);j<a.length;j++)total+=evidence(a[j]);
+      return total/a.length;
+    }
+    if(merit(path.slice(0,n+1))>.42)continue;
+    yield;
+    let prev=new Float32Array(W).fill(-1e5),next=new Float32Array(W);
+    const parent=new Int8Array(W*(m+1));prev[r]=0;
+    for(let j=1;j<=m;j++){
+      next.fill(-1e5);
+      for(let k=0;k<W;k++){
+        const p=center(j,k-r);
+        if(blocked(p.x,p.y))continue;
+        const reward=(j<seed.radius*.38 ? .1 : 1)*evidence(p)-.006*(k-r)**2;
+        for(let t=Math.max(0,k-2);t<=Math.min(W-1,k+2);t++){
+          const score=prev[t]+reward-.19*(k-t)**2;
+          if(score>next[k]){next[k]=score;parent[j*W+k]=t}
+        }
+      }
+      [prev,next]=[next,prev];
+    }
+    if(prev[r]<-1000)continue;
+    let k=r;
+    const segment=[A];
+    for(let j=m;j>=1;j--){segment[j]=center(j,k-r);k=parent[j*W+k]}
+    const improved=smoothCenter(segment,5);
+    if(improved.some(p=>blocked(p.x,p.y))||length(improved)>1.25*n)continue;
+    if(merit(improved)>merit(path.slice(0,n+1))+.15)roots[id].points=improved.concat(path.slice(n+1));
+  }
+
 }
 
 function refineCenter(points,w,h,mask,{lum,sign}){
@@ -2546,7 +2808,7 @@ function* rgbSteps({data,w,h,box,settings:state,exclude=null}){
         }
       }
     }
-    yield* polishTraces(roots,shoots,validSeeds,w,h,scale,lum,greens,valid,glare,light?-1:1,hi);
+    yield* polishTraces(roots,shoots,validSeeds,w,h,scale,lum,greens,valid,glare,light?-1:1,hi,data);
   }
 
   const map=p=>({x:box.x+(p.x+.5)*box.w/w,y:box.y+(p.y+.5)*box.h/h});
@@ -2973,7 +3235,7 @@ function rulerMessage(){
     const fit=state.axisFit;
     msg=msg.replace('Spacing varies. Verify the scale.','Check both caps.');
     put('axisNote',axisActive()?
-      'Along the ruler only. Perpendicular distances use the reference scale. Mean error on '+fit.n+
+      'Corrects along the ruler only. Mean absolute error on '+fit.n+
       ' overlapping 20 mm checks: '+fit.baseline.toFixed(2)+' → '+fit.error.toFixed(2)+' mm.':
       'Off for this photo. All lengths use the same 10 mm reference.');
   }else put('axisNote','');
@@ -3831,7 +4093,7 @@ function runClassic(silent = false) {
         targetCtx.restore();
       }
 
-      function drawTag(targetCtx, x, y, text, bgColor, textColor, fontSize) {
+      function drawTag(targetCtx, x, y, text, bgColor, textColor, fontSize, layout, pin) {
         targetCtx.save();
         targetCtx.font = `700 ${fontSize}px 'DM Sans', sans-serif`;
         const padX = Math.round(fontSize * 0.45);
@@ -3841,6 +4103,30 @@ function runClassic(silent = false) {
           y = Math.min(targetCtx.canvas.height-h/2,Math.max(h/2,y));
         }
         const w = targetCtx.measureText(text).width + padX * 2;
+        if(layout){
+          const p=pin||{x,y},dy=h/2+8,dx=w/2+10;
+          if(p.x<0||p.y<0||p.x>layout.width||p.y>layout.height){targetCtx.restore();return}
+          const choices=[[x,y],[p.x,p.y+dy],[p.x,p.y-dy],[p.x-dx,p.y],[p.x+dx,p.y],
+            [p.x-dx,p.y-dy],[p.x+dx,p.y-dy],[p.x-dx,p.y+dy],[p.x+dx,p.y+dy],
+            [p.x-dx*1.8,p.y],[p.x+dx*1.8,p.y],[p.x,p.y-dy-h-4],[p.x,p.y+dy+h+4]];
+          let best=Infinity;
+          for(const [cx,cy] of choices){
+            const tx=clamp(cx,w/2+2,layout.width-w/2-2),ty=clamp(cy,h/2+2,layout.height-h/2-2);
+            let score=0;
+            for(const r of layout.boxes){
+              const overlapX=(w+r.w)/2+3-Math.abs(tx-r.x),overlapY=(h+r.h)/2+3-Math.abs(ty-r.y);
+              if(overlapX>0&&overlapY>0)score+=r.trace?2:overlapX*overlapY;
+            }
+            if(score<best){x=tx;y=ty;best=score}
+            if(!best)break;
+          }
+          layout.boxes.push({x,y,w,h});
+          const ax=clamp(p.x,x-w/2,x+w/2),ay=clamp(p.y,y-h/2,y+h/2);
+          if(pin&&Math.hypot(ax-p.x,ay-p.y)>9){
+            targetCtx.beginPath();targetCtx.moveTo(p.x,p.y);targetCtx.lineTo(ax,ay);
+            targetCtx.strokeStyle=bgColor;targetCtx.lineWidth=1.5;targetCtx.stroke();
+          }
+        }
         targetCtx.fillStyle = bgColor;
         targetCtx.beginPath();
         targetCtx.roundRect(x - w / 2, y - h / 2, w, h, 4);
@@ -3962,24 +4248,45 @@ function runClassic(silent = false) {
           targetCtx.restore();
         }
 
+        // All geometry precedes label placement so later traces cannot obscure numbers.
+        for(const s of state.seedlings){
+          const isSel=!isExport&&s.id===state.selectedId;
+          targetCtx.save();
+          if(!isExport&&state.selectedId!==null&&!isSel)targetCtx.globalAlpha=.48;
+          drawPolyline(targetCtx, s.shoot, paint.shoot, isSel, mapPt, isExport, s.id, 'shoot');
+          drawPolyline(targetCtx, s.root, isSel?paint.root_active:paint.root_path, isSel, mapPt, isExport, s.id, 'root');
+          targetCtx.restore();
+        }
+        const labels={width:isExport?state.imgW:rect.width,height:isExport?state.imgH:rect.height,boxes:[]};
+        if(state.showLabels||state.showConf)for(const s of state.seedlings){
+          const d=isExport?Math.max(28,state.imgW*.024):21;
+          labels.boxes.push({...mapPt(s.seed.x,s.seed.y),w:d,h:d});
+          for(const a of [s.shoot,s.root])if(a.length){
+            const p=a.at(-1);
+            labels.boxes.push({...mapPt(p.x,p.y),w:6,h:6});
+            if(state.seedlings.length<=32)for(let j=1;j<a.length;j+=Math.max(4,Math.ceil(a.length/24))){
+              const v=a[j];
+              labels.boxes.push({...mapPt(v.x,v.y),w:3,h:3,trace:true});
+            }
+          }
+        }
         // Seedlings
         state.seedlings.forEach((s, idx) => {
           const isSel = !isExport && s.id === state.selectedId;
           targetCtx.save();
           if(!isExport&&state.selectedId!==null&&!isSel)targetCtx.globalAlpha=.48;
-          drawPolyline(targetCtx, s.shoot, paint.shoot, isSel, mapPt, isExport, s.id, 'shoot');
-          drawPolyline(targetCtx, s.root, isSel?paint.root_active:paint.root_path, isSel, mapPt, isExport, s.id, 'root');
+
 
           // Length labels near shoot/root tips
           if (state.showLabels) {
-            const fs = isExport ? Math.max(15, Math.round(state.imgW * 0.013)) : 11;
+            const fs = isExport ? Math.max(13, Math.round(state.imgW * 0.013)) : 12;
             if (s.shoot.length >= 2) {
               const tip = mapPt(s.shoot[s.shoot.length - 1].x, s.shoot[s.shoot.length - 1].y);
-              drawTag(targetCtx, tip.x, tip.y - (isExport ? 22 : 15), `${formatLength(pathPixels(s.shoot))}${unit}`, paint.shoot_bg, paint.shoot_text, fs);
+              drawTag(targetCtx, tip.x, tip.y - (isExport ? 22 : 15), `${formatLength(pathPixels(s.shoot))}${unit}`, paint.shoot_bg, paint.shoot_text, fs, labels, tip);
             }
             if (s.root.length >= 2) {
               const tip = mapPt(s.root[s.root.length - 1].x, s.root[s.root.length - 1].y);
-              drawTag(targetCtx, tip.x, tip.y + (isExport ? 22 : 15), `${formatLength(pathPixels(s.root))}${unit}`, paint.root_bg, paint.root_text, fs);
+              drawTag(targetCtx, tip.x, tip.y + (isExport ? 22 : 15), `${formatLength(pathPixels(s.root))}${unit}`, paint.root_bg, paint.root_text, fs, labels, tip);
             }
           }
 
@@ -4005,7 +4312,7 @@ function runClassic(silent = false) {
           // Optional Confidence badge
           if (state.showConf && !isExport) {
             const label = reviewState(s);
-            drawTag(targetCtx, sp.x + 36, sp.y, label, paint.review_tag, s.isManual ? paint.manual_text : paint.review_text, 9);
+            drawTag(targetCtx, sp.x + 36, sp.y, label, paint.review_tag, s.isManual ? paint.manual_text : paint.review_text, 11, labels);
           }
           targetCtx.restore();
         });
@@ -4535,10 +4842,11 @@ function filtered(){
 function table(){
   const data=filtered(),n=state.seedlings.length;
   all('th').forEach((th,i)=>th.setAttribute('aria-sort',i===state.sortCol?(state.sortDir>0?'ascending':'descending'):'none'));
-  $('tableBody').innerHTML=data.map(r=>'<tr tabindex="0" aria-label="Select seedling '+r.Seedling_ID+'" data-id="'+state.seedlings[r.Seedling_ID-1].id+'"><td>'+r.Seedling_ID+(r.Method==='Boost'?'<small class="boostMark">Boost</small>':'')+'</td><td>'+fmt(r.Shoot_Length)+'</td><td>'+fmt(r.Root_Length)+'</td><td>'+fmt(r.Total_Length)+'</td><td>'+'<span class="tag '+r.Review_Status+'" title="'+esc(r.Flags||r.Method)+'">'+r.Review_Status+'</span>'+'</td></tr>').join('');
+  const allBoost=!!n&&state.seedlings.every(s=>s.method==='Boost');
+  $('tableBody').innerHTML=data.map(r=>'<tr tabindex="0" aria-label="Select seedling '+r.Seedling_ID+', '+esc(r.Method)+'" data-id="'+state.seedlings[r.Seedling_ID-1].id+'"><td>'+r.Seedling_ID+(r.Method==='Boost'&&!allBoost?'<small class="boostMark">Boost</small>':'')+'</td><td>'+fmt(r.Shoot_Length)+'</td><td>'+fmt(r.Root_Length)+'</td><td>'+fmt(r.Total_Length)+'</td><td>'+'<span class="tag '+r.Review_Status+'" title="'+esc(r.Flags||r.Method)+'">'+r.Review_Status+'</span>'+'</td></tr>').join('');
   visible('emptyData',!data.length);
-  $('emptyData').innerHTML=n?icon('search')+'<b>No matches</b><span>Try a different search.</span>':icon('table')+'<b>No measurements yet</b><span>Run Auto-detect or add a seed.</span>';
-  visible('units',n>0);put('units',data.length+' of '+n+' · Lengths in '+unit());
+  $('emptyData').innerHTML=n?icon('search')+'<b>No matches</b><span>Try a different search.</span>':icon('table')+'<b>No measurements yet</b><span>Select Auto-detect or add a seed.</span>';
+  visible('units',n>0);put('units',data.length+' of '+n+' · '+(allBoost?'Boost · ':'')+'Lengths in '+unit());
   const missing=reviewQueue();
   visible('missing',!!missing.length);
   put('missing',missing.length?'Review flagged traces ('+missing.length+')':'');
@@ -4834,7 +5142,7 @@ function setCustom(source){
 }
 on('resetCustom',()=>{setCustom(defaults.custom);showToast('Custom detection reset')});
 const tracerModes=Object.freeze(['enhanced','fine','classic','custom','boost']);
-const defaults={tracer:tracerModes[0],bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true,custom:customSettings(),autoLabel:false,autoRuler:false};
+const defaults={tracer:'boost',bgMode:'dark',maxSeedlings:0,alignBand:true,seedSens:55,rootSens:22,shootSens:12,useSkeleton:true,custom:customSettings(),autoLabel:false,autoRuler:false};
 function validatedSettings(options){
   const o={...defaults,...options};
   return {...o,tracer:tracerModes.includes(o.tracer)?o.tracer:defaults.tracer,
@@ -5806,12 +6114,12 @@ on('btnHelp',()=>{
   dialog('Using SeedlingScan','<p><b>1. Choose photos.</b> Add one or more JPG, PNG or WebP files. Open Photos to switch samples, remove a photo or run a batch.</p>'+
   '<p><b>Batch workflow.</b> Open Photos and select Batch detect to scan unmeasured photos. Re-detect all can replace manual corrections. Batch edit copies a relative scan area, physical reference length or matching-size ruler line. Verify camera height and framing before copying calibration.</p>'+
   '<p>Next photo to review prioritizes flagged paths, then unchecked paths. Batch export creates one CSV or Excel workbook from current edits in queue order. Demos and empty photos are skipped. Check Unit and Scale_px_per_unit before pooling measurements. Pixel rows have a blank scale.</p>'+
-  '<p><b>2. Set a scale.</b> Enter a known distance and use Draw ruler to mark both ends on the photo. Lengths stay in pixels until calibrated. Switching units converts the reference length. Fit ticks can refine a line drawn along evenly spaced ruler marks. Confirm the endpoints and distance first.</p>'+
-  '<p><b>3. Find seedlings.</b> Pick the background. Choose Enhanced for bends and crossings, Fine detail for thin roots in large photos, Boost for faint or tangled roots (slower, fully offline), Custom for manual thresholds, or Classic for the legacy tracer. Set scan area can exclude rulers or clutter. Run Auto-detect or add each seed manually.</p>'+
+  '<p><b>2. Set a scale.</b> Use Auto-detect ruler with a metric edge ruler. Check that the marks span 10 mm. When tick spacing varies consistently, Perspective correction adjusts distances along the ruler only. For manual calibration, enter the reference length and select Draw ruler. Fit to ruler ticks can refine the line. Switching units converts the reference. Uncalibrated lengths stay in pixels.</p>'+
+  '<p><b>3. Find seedlings.</b> Choose Dark or Light to match the background. Boost is the default. It checks faint and crossing roots offline and can take longer. Enhanced follows bends and branches. Fine detail uses more pixels. Custom lets you adjust thresholds. Classic uses the earlier tracer. Use Set scan area to exclude clutter. Select Auto-detect or add seeds manually.</p>'+
   '<p><b>Custom detection.</b> Lower root contrast or the faint-root ratio to include fainter lines. The gap limit uses scan pixels and 0 disables root bridging. Lower shoot greenness and saturation for pale tissue, or reduce hue for yellow-green shoots. Check for extra traces after rescanning.</p>'+
   '<p><b>Isolate labels.</b> Switch on Auto-detect isolate label to find one bright strip per photo. The scanner also looks for a lid around the tape and a light ruler at the image edge. Review the outlined exclusions and turn off incorrect masks. Draw a replacement with Mark label. Existing paths stay in place until you rescan.</p>'+
   '<p>Online, text reading downloads Tesseract.js and language files. Verify every name, especially handwriting. Tap the crop beside the sample name to confirm or correct it offline. Editing a sample name separately keeps the saved isolate. Batch export flags unread labels and keeps the current sample names.</p>'+
-  '<p><b>4. Review every path.</b> Drag a point to move it. Double-click a line to bend it or use + Point. Tap a seed or table row to redraw its shoot or root. Scroll or pinch to zoom. Tap Review or Check to inspect a measurement. Where two drawn roots meet, you can preview and swap their tips.</p>'+
+  '<p><b>4. Review every path.</b> Drag a point to move it. Double-click a line to bend it or use + Point. Tap a seed or table row to redraw its shoot or root. Scroll or pinch to zoom. Tap Review or Check to inspect a measurement. Each trace follows one candidate root per seed. Check which strand belongs to the seed, especially after a gap. Where two drawn roots meet, you can preview and swap their tips.</p>'+
   '<p><b>5. Check the figures.</b> Total length adds the two paths. Unresolved lengths and incomplete totals are blank. Use Check to mark a verified absence as zero. Means use available measurements, including flagged traces. Review flags are heuristics, so inspect unflagged paths too.</p>'+
   '<p><b>6. Save your work.</b> Save project includes all queued photos and committed measurements. History lasts for this session. If local storage is available, reopening the same photo can restore edits. Project files open alongside existing photos.</p>'+
   '<button class="wide" id="checks">Run tracing self-check</button><button class="wide" id="short">'+icon('keyboard')+'Keyboard shortcuts</button>');
